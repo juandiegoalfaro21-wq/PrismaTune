@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#151822" />
+      <stop offset="100%" stop-color="#080a0f" />
+    </linearGradient>
+    <linearGradient id="prism" x1="15%" y1="0%" x2="85%" y2="100%">
+      <stop offset="0%" stop-color="#fda4af" />
+      <stop offset="48%" stop-color="#e11d48" />
+      <stop offset="100%" stop-color="#881337" />
+    </linearGradient>
+    <linearGradient id="facet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#ffffff" stop-opacity="0.55" />
+      <stop offset="100%" stop-color="#ffffff" stop-opacity="0.06" />
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="116" fill="url(#bg)" />
+  <!-- Translucent Prism Triangle Frame -->
+  <polygon points="256,64 438,376 74,376" fill="url(#prism)" opacity="0.92" />
+  <polygon points="256,64 438,376 256,312" fill="url(#facet)" />
+  <polygon points="256,64 74,376 256,312" fill="#000000" opacity="0.16" />
+  <!-- Sculpted Musical Note inside Prism -->
+  <path d="M244 202v74a22 22 0 1 1-14-20.5V190l58-13v62a22 22 0 1 1-14-20.5v-22l-30 6.8z" fill="#ffffff" />
+</svg>

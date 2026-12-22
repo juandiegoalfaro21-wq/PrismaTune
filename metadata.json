@@ -1,0 +1,6 @@
+{
+  "name": "PrismaTune",
+  "description": "Sistema multimedia y launcher todo-en-uno con estética Liquid Glass, control de volumen interno independiente, reproductor MP3 local, Spotify y SoundCloud integrados, Bluetooth, cámara, galería, calculadora y calendario.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
