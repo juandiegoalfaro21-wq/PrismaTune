@@ -914,3 +914,44 @@
   background: rgba(0, 0, 0, 0.88) !important;
 }
 
+/* ==================== UNIVERSAL DEVICE COMPATIBILITY (2020–2026) ==================== */
+/* Safe areas for Dynamic Island, Notch, punch-hole & Home Indicator (iPhone 12–17, Galaxy S20–S26, HONOR 30–400/Magic) */
+html, body, #root {
+  min-height: 100vh;
+  min-height: -webkit-fill-available;
+  min-height: 100dvh;
+  -webkit-overflow-scrolling: touch;
+}
+
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Fallback for budget/older Android WebViews without backdrop-filter support (e.g. A01 Core, M01 Core, HONOR 9S) */
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .glass-surface,
+  .glass-surface-subtle,
+  .liquid-glass-topbar,
+  .liquid-glass-bottom-dock {
+    background: rgba(12, 14, 22, 0.92) !important;
+    border-color: rgba(255, 255, 255, 0.18) !important;
+  }
+}
+
+/* Foldables (Samsung Galaxy Z Fold2–7, HONOR Magic V–V5) wide inner screen scaling */
+@media (min-width: 680px) and (min-aspect-ratio: 4/5) {
+  .liquid-glass-topbar,
+  .liquid-glass-bottom-dock {
+    max-width: 780px;
+    margin-left: auto;
+    margin-right: auto;
+  }
+}
+
+/* Compact phones (iPhone SE2/SE3, 12 mini, 13 mini, Galaxy A01/A03 Core, HONOR 9S) */
+@media (max-width: 375px) {
+  html {
+    font-size: 14.5px;
+  }
+}

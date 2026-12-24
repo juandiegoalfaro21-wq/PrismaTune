@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import crypto from 'node:crypto';
+import fs from 'node:fs';
 import path from 'node:path';
 import { Readable } from 'node:stream';
 import type { ReadableStream as NodeReadableStream } from 'node:stream/web';
@@ -1086,7 +1087,187 @@ app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction)
   next(err);
 });
 
-// ==================== APK ZIP & INSTALLABLE APK DOWNLOAD ====================
+// ==================== APK DOWNLOAD PAGE & FILES ====================
+let cachedApkMeta: { sizeMb: string; sha256: string; mtimeMs: number } | null = null;
+function getApkMeta() {
+  const apkPath = path.resolve('downloads/PrismaTune-v4.0.0.apk');
+  try {
+    const stat = fs.statSync(apkPath);
+    if (!cachedApkMeta || cachedApkMeta.mtimeMs !== stat.mtimeMs) {
+      const buf = fs.readFileSync(apkPath);
+      const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+      cachedApkMeta = {
+        sizeMb: (stat.size / (1024 * 1024)).toFixed(2),
+        sha256,
+        mtimeMs: stat.mtimeMs,
+      };
+    }
+    return cachedApkMeta;
+  } catch {
+    return null;
+  }
+}
+
+app.get(['/apk', '/descargar'], (_req, res) => {
+  const meta = getApkMeta();
+  const sizeLabel = meta ? `${meta.sizeMb} MB` : 'No disponible';
+  const shaShort = meta ? `${meta.sha256.slice(0, 16)}…${meta.sha256.slice(-8)}` : '—';
+  const available = Boolean(meta);
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.send(`<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>Descargar PrismaTune v4.0.0 APK (Android)</title>
+  <meta name="description" content="Descarga e instala PrismaTune v4.0.0 APK para Android: reproductor Liquid Glass Cover Flow 3D, Ecualizador de 4 vistas hasta 31 bandas, visualizadores, Estudio Musical, IA, Podcasts y Radio FM." />
+  <meta property="og:title" content="PrismaTune v4.0.0 — Descargar APK para Android" />
+  <meta property="og:description" content="APK real firmado v2/v3 listo para instalar en Android 7.0 a 15." />
+  <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+  <style>
+    :root { color-scheme: dark; }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100dvh;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(circle at 20% 15%, rgba(244, 63, 94, 0.35), transparent 46%),
+        radial-gradient(circle at 82% 25%, rgba(56, 189, 248, 0.25), transparent 48%),
+        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.22), transparent 52%),
+        #08060a;
+      color: #f8fafc;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 24px 16px;
+    }
+    .card {
+      width: 100%;
+      max-width: 560px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      border-radius: 28px;
+      padding: 28px 24px;
+      backdrop-filter: blur(28px) saturate(160%);
+      -webkit-backdrop-filter: blur(28px) saturate(160%);
+      box-shadow: 0 24px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+    }
+    .brand { display: flex; align-items: center; gap: 16px; margin-bottom: 18px; }
+    .icon {
+      width: 68px; height: 68px; border-radius: 18px; object-fit: cover;
+      border: 1px solid rgba(255,255,255,0.22);
+      box-shadow: 0 10px 28px rgba(244, 63, 94, 0.32);
+    }
+    h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
+    .sub { color: #cbd5e1; font-size: 0.92rem; margin-top: 2px; }
+    .meta {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin: 18px 0;
+    }
+    .stat {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      border-radius: 14px; padding: 10px 12px; text-align: center;
+    }
+    .stat b { display: block; font-size: 0.98rem; color: #fff; }
+    .stat span { font-size: 0.72rem; color: #94a3b8; }
+    .btn {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; padding: 15px 18px; border-radius: 16px; text-decoration: none;
+      font-weight: 700; font-size: 1rem; transition: transform .15s ease, opacity .15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-primary {
+      background: linear-gradient(135deg, #f43f5e, #ec4899 55%, #8b5cf6);
+      color: #fff;
+      box-shadow: 0 12px 32px rgba(244, 63, 94, 0.38);
+      margin-bottom: 10px;
+    }
+    .btn-secondary {
+      background: rgba(255,255,255,0.08);
+      color: #e2e8f0;
+      border: 1px solid rgba(255,255,255,0.14);
+      font-size: 0.92rem;
+      padding: 12px 16px;
+    }
+    .section {
+      margin-top: 20px;
+      padding-top: 16px;
+      border-top: 1px solid rgba(255,255,255,0.1);
+    }
+    h2 { font-size: 0.92rem; font-weight: 600; color: #f8fafc; margin-bottom: 8px; }
+    ol, ul { padding-left: 18px; color: #cbd5e1; font-size: 0.85rem; line-height: 1.6; }
+    .hash {
+      margin-top: 14px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.72rem; color: #94a3b8; word-break: break-all; text-align: center;
+    }
+    .links { display: flex; justify-content: center; gap: 16px; margin-top: 14px; font-size: 0.8rem; }
+    .links a { color: #93c5fd; text-decoration: none; }
+    .links a:hover { text-decoration: underline; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand">
+      <img class="icon" src="/pwa-192x192.png" alt="PrismaTune" onerror="this.src='/icon.svg'" />
+      <div>
+        <h1>PrismaTune v4.0.0</h1>
+        <p class="sub">Centro Multimedia &amp; Reproductor Liquid Glass</p>
+      </div>
+    </div>
+
+    <div class="meta">
+      <div class="stat"><b>${sizeLabel}</b><span>Tamaño APK</span></div>
+      <div class="stat"><b>Android 7–15</b><span>API 24 a 34</span></div>
+      <div class="stat"><b>v2 + v3</b><span>Firma verificada</span></div>
+    </div>
+
+    ${
+      available
+        ? `<a class="btn btn-primary" href="/download/PrismaTune-v4.0.0.apk" download="PrismaTune-v4.0.0.apk">Descargar APK instalable (v4.0.0)</a>`
+        : `<div class="btn btn-secondary">APK en preparación</div>`
+    }
+    <a class="btn btn-secondary" href="/">Abrir PrismaTune en el navegador</a>
+
+    <div class="section">
+      <h2>Cómo instalar en Android (3 pasos)</h2>
+      <ol>
+        <li>Toca <b>Descargar APK instalable</b> y espera a que termine.</li>
+        <li>Abre el archivo <b>PrismaTune-v4.0.0.apk</b>; si Android pregunta, permite <i>instalar apps de origen desconocido</i>.</li>
+        <li>Toca <b>Instalar</b> y acepta los permisos de audio, cámara o micrófono cuando la app los solicite.</li>
+      </ol>
+    </div>
+
+    <div class="section">
+      <h2>Qué incluye esta versión v4.0.0</h2>
+      <ul>
+        <li>Cover Flow 3D con fondo aurora dinámico, 4 temas y accesibilidad.</li>
+        <li>Ecualizador profesional de 4 vistas (hasta 31 bandas ISO, paramétrico, curva móvil y rack analógico) + DSP real.</li>
+        <li>7 visualizadores 60 fps con <b>Modo Cine</b> horizontal.</li>
+        <li>Estudio Musical (10 instrumentos, caja de ritmos, metrónomo y afinador).</li>
+        <li>Descubrimiento IA, Podcasts RSS, Radio FM real CR, Spotify/SoundCloud y estadísticas con exportación M3U8.</li>
+        <li>Modo Navideño automático (1 al 25 de diciembre), bloqueo PIN SHA-256, utilidades y música local real vía MediaStore.</li>
+      </ul>
+    </div>
+
+    <div class="section">
+      <h2>Compatibilidad Universal (2020–2026)</h2>
+      <ul>
+        <li><b>Samsung Galaxy (APK + Web/PWA):</b> S20 a S26 (incl. FE/+/Ultra/Edge), Note20, Z Fold2 a Z Fold7, Z Flip a Z Flip7 FE, A01 a A73/A56 (incl. Core con Modo Ligero), M01 a M62, F02s a F62 y C55.</li>
+        <li><b>HONOR (APK + Web/PWA):</b> View30/Pro, 30 a 400 (Pro/Lite/Ultra/SE), X5 a X9c/X10–X40, Play4, 9A/9C/9S, V40, Magic3 a Magic8 y plegables Magic V a V5.</li>
+        <li><b>iPhone (Safari PWA — iOS no instala .apk):</b> SE (2.ª y 3.ª gen), 12 mini a 17 Pro Max, 16e y iPhone Air. Ábrela en Safari → <i>Compartir</i> → <i>Agregar a pantalla de inicio</i>.</li>
+      </ul>
+    </div>
+
+    <p class="hash">Paquete: com.prismatune.launcher · SHA-256: ${shaShort}</p>
+    <div class="links">
+      <a href="/download/PrismaTune-APK.zip" download="PrismaTune-APK.zip">También descargar ZIP web (./)</a>
+    </div>
+  </main>
+</body>
+</html>`);
+});
+
 app.get(['/download/PrismaTune-v4.0.0.apk', '/download/PrismaTune.apk'], (_req, res) => {
   const apkPath = path.resolve('downloads/PrismaTune-v4.0.0.apk');
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');

@@ -14,6 +14,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import { usePWAInstall } from '../../hooks/usePWAInstall';
+import { DeviceCompatibilityPanel } from '../DeviceCompatibilityPanel';
 import {
   AppModuleId,
   AppThemeMode,
@@ -713,6 +714,13 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </span>
         </div>
       </section>
+
+      {/* 5b. Compatibilidad Universal de Dispositivos (2020–2026) */}
+      <DeviceCompatibilityPanel
+        liquidGlass={settings.liquidGlass}
+        powerSaver={Boolean(settings.powerSaver)}
+        onTogglePowerSaver={(next) => onUpdateSettings({ powerSaver: next })}
+      />
 
       {/* 6. Almacenamiento */}
       <section className={`anim-card-stagger flex flex-col gap-2.5 rounded-3xl p-4 ${surface}`} style={{ '--stagger': 5 } as React.CSSProperties}>

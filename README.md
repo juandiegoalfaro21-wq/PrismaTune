@@ -23,6 +23,12 @@ También incluye [`.github/workflows/build-apk.yml`](./.github/workflows/build-a
 También se incluye el paquete web listo para convertidores **ZIP a APK** en:
 - `downloads/PrismaTune-APK.zip` (con `index.html`, `manifest.json`, íconos y todos los recursos en rutas relativas `./`).
 
+### Compatibilidad Universal (2020–2026)
+- **Samsung Galaxy (APK + Web/PWA):** S20–S26, Note20, Z Fold2–Z Fold7, Z Flip–Z Flip7 FE, A01–A73/A56 (incl. A01/A03 Core con Modo Ligero), M01–M62, F02s–F62 y C55.
+- **HONOR (APK + Web/PWA):** View30/Pro, 30–400, X5–X9c/X10–X40, Play4, 9A/9C/9S, V40, Magic3–Magic8 y Magic V–V5.
+- **iPhone (Safari PWA):** SE (2.ª y 3.ª gen), 12 mini–17 Pro Max, 16e y iPhone Air (iOS no instala archivos `.apk`; se instala desde **Safari → Compartir → Agregar a pantalla de inicio**).
+- Incluye panel buscable en **Ajustes → Compatibilidad Universal** con detección automática de equipo y Modo Ligero para gama de entrada/baja RAM.
+
 ---
 
 ## Todo lo que incluye PrismaTune v4.0.0
