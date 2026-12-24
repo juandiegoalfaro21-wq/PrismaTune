@@ -11,21 +11,27 @@ import {
   Playlist,
   PrismaTuneSettings,
   Track,
+  TrackLyricsRecord,
 } from '../types/prismatune';
 import { deduplicateTracks } from './trackDedupe';
+import {
+  DEFAULT_DSP_EFFECTS,
+  DEFAULT_PARAMETRIC_BANDS,
+  PRO_EQ_PRESETS,
+} from './proAudioPresets';
 
 export const EQ_PRESET_BANDS: Record<
   Exclude<EQPreset, 'custom'>,
   { label: string; bands: [number, number, number, number, number]; preampDb: number }
-> = {
-  normal: { label: 'Normal', bands: [0, 0, 0, 0, 0], preampDb: 0 },
-  bass: { label: 'Graves', bands: [5.5, 3.5, -1, 0.5, 1.5], preampDb: -2 },
-  rock: { label: 'Rock', bands: [4, 1.5, -1.5, 3, 4.5], preampDb: -1.5 },
-  pop: { label: 'Pop', bands: [-1, 2, 3.5, 2, -1], preampDb: -1 },
-  jazz: { label: 'Jazz', bands: [3, 1.5, -1.5, 2.5, 3], preampDb: -1 },
-  vocal: { label: 'Vocal', bands: [-2.5, 0, 4.5, 3.5, 1.5], preampDb: -1.5 },
-  studio: { label: 'Estudio', bands: [2, 1, 0, 1.5, 2.5], preampDb: -1 },
-};
+> = Object.fromEntries(
+  Object.entries(PRO_EQ_PRESETS).map(([key, def]) => [
+    key,
+    { label: def.label, bands: def.bands5, preampDb: def.preampDb },
+  ])
+) as Record<
+  Exclude<EQPreset, 'custom'>,
+  { label: string; bands: [number, number, number, number, number]; preampDb: number }
+>;
 
 export const DEFAULT_EQ: EQConfig = {
   preset: 'normal',
@@ -33,6 +39,21 @@ export const DEFAULT_EQ: EQConfig = {
   preampDb: 0,
   spatial3D: false,
   spatialDepth: 0.45,
+  bassBoostDb: 0,
+  reverbMix: 0,
+  virtualizer: 0,
+  eqEnabled: true,
+  toneEnabled: true,
+  limitEnabled: true,
+  bandCount: 10,
+  graphicBands31: new Array(31).fill(0),
+  parametricBands: DEFAULT_PARAMETRIC_BANDS.map((b) => ({ ...b })),
+  balance: 0,
+  mono: false,
+  playbackRate: 1,
+  viewMode: 'vertical',
+  dsp: { ...DEFAULT_DSP_EFFECTS },
+  customPresets: [],
 };
 
 export const DEFAULT_SETTINGS: PrismaTuneSettings = {
@@ -52,6 +73,22 @@ export const DEFAULT_SETTINGS: PrismaTuneSettings = {
   progressBarAnimated: true,
   progressBarStyle: 'snake',
   progressBarTip: 'bead',
+  crossfadeSec: 0,
+  iconStyle: 'liquid',
+  accentColor: 'cover',
+  powerSaver: false,
+  hapticsEnabled: true,
+  appsPinEnabled: false,
+  appsPinHash: '',
+  themeMode: 'dark',
+  soundProfile: 'auto',
+  largeText: false,
+  highContrast: false,
+  language: 'es',
+  cinemaLandscape: false,
+  gapless: true,
+  replayGain: false,
+  visualizerMode: 'spectrum',
 };
 
 function todayISO(offsetDays = 0): string {
@@ -87,6 +124,7 @@ const KEYS = {
   soundcloudUrl: 'prismatune_soundcloud_url_v2',
   activeTrackId: 'prismatune_active_track_v2',
   customApps: 'prismatune_custom_apps_v2',
+  lyrics: 'prismatune_lyrics_v1',
 };
 
 function readJSON<T>(key: string, fallback: T): T {
@@ -203,6 +241,103 @@ export const storage = {
 
   getCustomApps: (): CustomAppShortcut[] => readJSON<CustomAppShortcut[]>(KEYS.customApps, []),
   saveCustomApps: (apps: CustomAppShortcut[]) => writeJSON(KEYS.customApps, apps),
+
+  getLyricsMap: (): Record<string, TrackLyricsRecord> =>
+    readJSON<Record<string, TrackLyricsRecord>>(KEYS.lyrics, {}),
+  getTrackLyrics: (trackId: string): TrackLyricsRecord | null => {
+    const map = readJSON<Record<string, TrackLyricsRecord>>(KEYS.lyrics, {});
+    return map[trackId] || null;
+  },
+  saveTrackLyrics: (record: TrackLyricsRecord) => {
+    const map = readJSON<Record<string, TrackLyricsRecord>>(KEYS.lyrics, {});
+    if (!record.rawText.trim()) {
+      delete map[record.trackId];
+    } else {
+      map[record.trackId] = record;
+    }
+    writeJSON(KEYS.lyrics, map);
+  },
+  deleteTrackLyrics: (trackId: string) => {
+    const map = readJSON<Record<string, TrackLyricsRecord>>(KEYS.lyrics, {});
+    delete map[trackId];
+    writeJSON(KEYS.lyrics, map);
+  },
+
+  buildBackupJSON: (): string => {
+    const payload = {
+      app: 'PrismaTune',
+      version: 2,
+      exportedAt: new Date().toISOString(),
+      settings: storage.getSettings(),
+      playlists: storage.getPlaylists(),
+      events: storage.getEvents(),
+      notes: storage.getNotes(),
+      customApps: storage.getCustomApps(),
+      lyrics: storage.getLyricsMap(),
+      spotifyUrl: storage.getSpotifyUrl(),
+      soundcloudUrl: storage.getSoundCloudUrl(),
+      calcHistory: storage.getCalcHistory().slice(0, 50),
+    };
+    return JSON.stringify(payload, null, 2);
+  },
+
+  restoreBackupJSON: (rawJson: string): { ok: boolean; message: string; restored: string[] } => {
+    try {
+      const parsed = JSON.parse(rawJson) as Record<string, unknown>;
+      if (!parsed || typeof parsed !== 'object') {
+        return { ok: false, message: 'Archivo de respaldo inválido.', restored: [] };
+      }
+      const restored: string[] = [];
+      if (parsed.settings && typeof parsed.settings === 'object') {
+        const merged: PrismaTuneSettings = {
+          ...DEFAULT_SETTINGS,
+          ...(parsed.settings as Partial<PrismaTuneSettings>),
+          eq: {
+            ...DEFAULT_EQ,
+            ...(((parsed.settings as Partial<PrismaTuneSettings>).eq) || {}),
+          },
+        };
+        storage.saveSettings(merged);
+        restored.push('Ajustes y EQ');
+      }
+      if (Array.isArray(parsed.playlists)) {
+        storage.savePlaylists(parsed.playlists as Playlist[]);
+        restored.push('Playlists');
+      }
+      if (Array.isArray(parsed.events)) {
+        storage.saveEvents(parsed.events as CalendarEvent[]);
+        restored.push('Calendario');
+      }
+      if (Array.isArray(parsed.notes)) {
+        storage.saveNotes(parsed.notes as NoteItem[]);
+        restored.push('Notas');
+      }
+      if (Array.isArray(parsed.customApps)) {
+        storage.saveCustomApps(parsed.customApps as CustomAppShortcut[]);
+        restored.push('Apps personalizadas');
+      }
+      if (parsed.lyrics && typeof parsed.lyrics === 'object') {
+        writeJSON(KEYS.lyrics, parsed.lyrics);
+        restored.push('Letras LRC');
+      }
+      if (typeof parsed.spotifyUrl === 'string') {
+        storage.saveSpotifyUrl(parsed.spotifyUrl);
+      }
+      if (typeof parsed.soundcloudUrl === 'string') {
+        storage.saveSoundCloudUrl(parsed.soundcloudUrl);
+      }
+      if (Array.isArray(parsed.calcHistory)) {
+        storage.saveCalcHistory(parsed.calcHistory as CalcHistoryItem[]);
+      }
+      return {
+        ok: true,
+        message: restored.length > 0 ? `Respaldo restaurado: ${restored.join(', ')}.` : 'Archivo válido sin cambios.',
+        restored,
+      };
+    } catch {
+      return { ok: false, message: 'No se pudo leer el archivo JSON de respaldo.', restored: [] };
+    }
+  },
 };
 
 const DB_NAME = 'prismatune-media-db';
@@ -333,6 +468,42 @@ export const mediaDB = {
       tx.objectStore(AUDIO_STORE).delete(trackId);
       tx.oncomplete = () => resolve();
       tx.onerror = () => reject(tx.error);
+    });
+  },
+
+  async hasAudioBlob(trackId: string): Promise<boolean> {
+    try {
+      const blob = await this.getAudioBlob(trackId);
+      return Boolean(blob && blob.size > 0);
+    } catch {
+      return false;
+    }
+  },
+
+  async getAudioStorageStats(): Promise<{ count: number; totalBytes: number }> {
+    const db = await openDB();
+    return new Promise((resolve) => {
+      try {
+        const tx = db.transaction(AUDIO_STORE, 'readonly');
+        const req = tx.objectStore(AUDIO_STORE).openCursor();
+        let count = 0;
+        let totalBytes = 0;
+        req.onsuccess = () => {
+          const cursor = req.result;
+          if (!cursor) {
+            resolve({ count, totalBytes });
+            return;
+          }
+          count++;
+          const val = cursor.value;
+          if (val instanceof Blob) totalBytes += val.size;
+          else if (val instanceof ArrayBuffer) totalBytes += val.byteLength;
+          cursor.continue();
+        };
+        req.onerror = () => resolve({ count: 0, totalBytes: 0 });
+      } catch {
+        resolve({ count: 0, totalBytes: 0 });
+      }
     });
   },
 

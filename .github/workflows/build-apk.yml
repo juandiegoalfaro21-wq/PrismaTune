@@ -1,0 +1,178 @@
+name: Compilar APK Android (PrismaTune)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    name: Generar APK Android v4.0.0
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Configurar Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Leer versión del proyecto
+        id: meta
+        run: |
+          VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo "4.0.0")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "apk_name=PrismaTune-v${VERSION}.apk" >> "$GITHUB_OUTPUT"
+
+      - name: Instalar dependencias web
+        run: npm install --legacy-peer-deps
+
+      - name: Compilar bundle web (rutas relativas para WebView/APK)
+        run: npx vite build --base=./
+
+      - name: Configurar Capacitor Android
+        run: |
+          npm install --no-save --legacy-peer-deps @capacitor/core@6 @capacitor/cli@6 @capacitor/android@6
+          npx cap add android
+
+      - name: Integrar permisos, launcher HOME y puente nativo Kotlin
+        run: |
+          python3 - << 'PY'
+          import pathlib, re, shutil
+
+          # 1. Enable Kotlin in android/build.gradle
+          root_gradle = pathlib.Path('android/build.gradle')
+          rg_txt = root_gradle.read_text(encoding='utf-8')
+          if 'kotlin-gradle-plugin' not in rg_txt:
+              rg_txt = rg_txt.replace(
+                  'dependencies {',
+                  "dependencies {\n        classpath 'org.jetbrains.kotlin:kotlin-gradle-plugin:1.9.24'",
+                  1,
+              )
+              root_gradle.write_text(rg_txt, encoding='utf-8')
+
+          # 2. Apply kotlin-android plugin & stdlib in android/app/build.gradle
+          app_gradle = pathlib.Path('android/app/build.gradle')
+          ag_txt = app_gradle.read_text(encoding='utf-8')
+          if 'kotlin-android' not in ag_txt:
+              ag_txt = ag_txt.replace(
+                  "apply plugin: 'com.android.application'",
+                  "apply plugin: 'com.android.application'\napply plugin: 'kotlin-android'",
+                  1,
+              )
+          if 'kotlinOptions' not in ag_txt:
+              ag_txt = ag_txt.replace(
+                  'compileOptions {',
+                  "kotlinOptions {\n        jvmTarget = '17'\n    }\n    compileOptions {",
+                  1,
+              )
+          if 'kotlin-stdlib' not in ag_txt:
+              ag_txt = ag_txt.replace(
+                  'dependencies {',
+                  "dependencies {\n    implementation 'org.jetbrains.kotlin:kotlin-stdlib:1.9.24'",
+                  1,
+              )
+          # Ensure Java 17 compatibility
+          ag_txt = ag_txt.replace('VERSION_1_8', 'VERSION_17')
+          ag_txt = re.sub(r'versionName\s+"[^"]+"', f'versionName "{pathlib.Path("VERSION").read_text().strip()}"', ag_txt)
+          app_gradle.write_text(ag_txt, encoding='utf-8')
+
+          # 3. Replace MainActivity.java with native MainActivity.kt bridge
+          pkg_dir = pathlib.Path('android/app/src/main/java/com/prismatune/launcher')
+          pkg_dir.mkdir(parents=True, exist_ok=True)
+          old_java = pkg_dir / 'MainActivity.java'
+          if old_java.exists():
+              old_java.unlink()
+          src_kt = pathlib.Path('android-launcher/MainActivity.kt')
+          if src_kt.exists():
+              shutil.copy2(src_kt, pkg_dir / 'MainActivity.kt')
+
+          # 4. Safely merge permissions, fullSensor orientation and HOME intent into AndroidManifest.xml
+          manifest_path = pathlib.Path('android/app/src/main/AndroidManifest.xml')
+          mf = manifest_path.read_text(encoding='utf-8')
+
+          permissions_xml = """
+              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
+              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
+              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+              <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" android:maxSdkVersion="29" />
+              <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+              <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation" />
+              <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+              <uses-permission android:name="android.permission.CAMERA" />
+              <uses-permission android:name="android.permission.RECORD_AUDIO" />
+              <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+              <uses-permission android:name="android.permission.WAKE_LOCK" />
+              <uses-feature android:name="android.hardware.camera" android:required="false" />
+              <uses-feature android:name="android.hardware.bluetooth" android:required="false" />
+          """
+          if 'READ_MEDIA_AUDIO' not in mf:
+              mf = mf.replace('</manifest>', permissions_xml + '\n</manifest>', 1)
+
+          if 'android:screenOrientation=' not in mf:
+              mf = mf.replace(
+                  'android:name=".MainActivity"',
+                  'android:name=".MainActivity"\n            android:screenOrientation="fullSensor"',
+                  1,
+              )
+
+          if 'android.intent.category.HOME' not in mf:
+              home_intent = """
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.HOME" />
+                          <category android:name="android.intent.category.DEFAULT" />
+                      </intent-filter>
+              """
+              mf = mf.replace('</activity>', home_intent + '\n        </activity>', 1)
+
+          manifest_path.write_text(mf, encoding='utf-8')
+          print('Android project patched cleanly for PrismaTune.')
+          PY
+
+      - name: Sincronizar assets web en Android
+        run: npx cap sync android
+
+      - name: Compilar APK Debug con Gradle
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+          cd ..
+          cp android/app/build/outputs/apk/debug/app-debug.apk "${{ steps.meta.outputs.apk_name }}"
+          ls -lh "${{ steps.meta.outputs.apk_name }}"
+
+      - name: Subir APK como Artifact descargable en Actions
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrismaTune-v${{ steps.meta.outputs.version }}-APK
+          path: ${{ steps.meta.outputs.apk_name }}
+          retention-days: 90
+
+      - name: Publicar Release en GitHub con el APK y el ZIP
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.meta.outputs.version }}
+          name: PrismaTune v${{ steps.meta.outputs.version }} (APK + ZIP)
+          body_path: CHANGELOG.md
+          make_latest: 'true'
+          files: |
+            ${{ steps.meta.outputs.apk_name }}
+            downloads/PrismaTune-APK.zip

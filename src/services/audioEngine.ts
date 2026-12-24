@@ -1,8 +1,23 @@
-import { EQConfig, Track } from '../types/prismatune';
+import { AudioMetersSnapshot, EQConfig, ReverbRoomType, SleepTimerState, Track } from '../types/prismatune';
 import { audioCache, inferAudioMimeTypeFromName } from './audioCache';
 import { recoverTrackBlobFromFolderHandle } from './localLibraryScanner';
+import { DEFAULT_DSP_EFFECTS, ISO_31_FREQUENCIES } from './proAudioPresets';
 import { DEFAULT_EQ, mediaDB } from './storage';
 import { ensurePlayableAudioBlob } from './universalAudioDecoder';
+
+export interface AudioEngineDiagnostics {
+  contextState: AudioContextState | 'uninitialized';
+  sampleRate: number | null;
+  activeTrackId: string | null;
+  isPlaying: boolean;
+  isLoading: boolean;
+  hasMediaSource: boolean;
+  sinkId: string;
+  crossfadeSec: number;
+  sleepTimerActive: boolean;
+  cachedUrlsCount: number;
+  lastError: string | null;
+}
 
 export interface AudioEngineState {
   track: Track | null;
@@ -14,6 +29,7 @@ export interface AudioEngineState {
   volume: number;
   muted: boolean;
   eq: EQConfig;
+  sleepTimer: SleepTimerState;
 }
 
 function describeMediaError(mediaErr: MediaError | null, trackTitle: string): string {
@@ -47,6 +63,32 @@ class PrismaTuneAudioEngine {
   private masterGain: GainNode | null = null;
   private preampGain: GainNode | null = null;
   private eqFilters: BiquadFilterNode[] = [];
+  private eq31Filters: BiquadFilterNode[] = [];
+  private parametricFilters: BiquadFilterNode[] = [];
+  private balancePanner: StereoPannerNode | null = null;
+  private compressorNode: DynamicsCompressorNode | null = null;
+  private loudnessLowFilter: BiquadFilterNode | null = null;
+  private loudnessHighFilter: BiquadFilterNode | null = null;
+  private noiseCutFilter: BiquadFilterNode | null = null;
+  private distortionNode: WaveShaperNode | null = null;
+  private distortionWetGain: GainNode | null = null;
+  private echoDelayNode: DelayNode | null = null;
+  private echoFeedbackGain: GainNode | null = null;
+  private echoWetGain: GainNode | null = null;
+  private modDelayNode: DelayNode | null = null;
+  private modLfo: OscillatorNode | null = null;
+  private modLfoGain: GainNode | null = null;
+  private modWetGain: GainNode | null = null;
+  private phaserFilter1: BiquadFilterNode | null = null;
+  private phaserFilter2: BiquadFilterNode | null = null;
+  private phaserLfo: OscillatorNode | null = null;
+  private phaserLfoGain: GainNode | null = null;
+  private phaserWetGain: GainNode | null = null;
+  private harmonicExciterFilter: BiquadFilterNode | null = null;
+  private harmonicExciterGain: GainNode | null = null;
+  private activeReverbRoom: ReverbRoomType = 'studio';
+  private peakHoldDb = -90;
+  private peakHoldTime = 0;
 
   private dryGain: GainNode | null = null;
   private spatialHighPass: BiquadFilterNode | null = null;
@@ -55,6 +97,9 @@ class PrismaTuneAudioEngine {
   private spatialPanL: StereoPannerNode | null = null;
   private spatialPanR: StereoPannerNode | null = null;
   private spatialWetGain: GainNode | null = null;
+  private bassBoostFilter: BiquadFilterNode | null = null;
+  private reverbConvolver: ConvolverNode | null = null;
+  private reverbWetGain: GainNode | null = null;
 
   private audioEl: HTMLAudioElement | null = null;
   private mediaSource: MediaElementAudioSourceNode | null = null;
@@ -73,6 +118,14 @@ class PrismaTuneAudioEngine {
   private muted = false;
   private eqConfig: EQConfig = { ...DEFAULT_EQ };
   private sinkId = '';
+  private crossfadeSec = 0;
+  private crossfadeTriggeredSeq = -1;
+  private fadeInPending = false;
+
+  private sleepTimerEndAt: number | null = null;
+  private sleepTimerTotalMinutes = 0;
+  private sleepTimerInterval: number | null = null;
+  private sleepTimerFading = false;
 
   private listeners = new Set<() => void>();
   private onEndedCallback: (() => void) | null = null;
@@ -88,51 +141,275 @@ class PrismaTuneAudioEngine {
 
   private getCleanMasterLevel(): number {
     if (this.muted || this.volume <= 0) return 0;
-    // De 0..100% escala lineal limpia sin saturación; de 100..125% refuerzo suave protegido por limitador
-    return this.volume <= 1 ? this.volume : Math.min(1.12, 1 + (this.volume - 1) * 0.45);
+    const base = this.volume <= 1 ? this.volume : Math.min(1.12, 1 + (this.volume - 1) * 0.45);
+    if (this.sleepTimerFading && this.sleepTimerEndAt) {
+      const remMs = Math.max(0, this.sleepTimerEndAt - Date.now());
+      const fadeFactor = Math.min(1, remMs / 15000);
+      return base * fadeFactor;
+    }
+    return base;
   }
 
-  private applyInternalGain() {
+  private applyInternalGain(smoothSeconds = 0.02) {
     const cleanLevel = this.getCleanMasterLevel();
     if (this.mediaSource && this.masterGain && this.ctx) {
       const now = this.ctx.currentTime;
       this.masterGain.gain.cancelScheduledValues(now);
-      this.masterGain.gain.setTargetAtTime(cleanLevel, now, 0.02);
+      this.masterGain.gain.setTargetAtTime(cleanLevel, now, Math.max(0.01, smoothSeconds));
       if (this.audioEl) {
         this.audioEl.volume = 1;
       }
     } else if (this.audioEl) {
-      this.audioEl.volume = Math.max(0, Math.min(1, this.muted ? 0 : this.volume));
+      const baseVol = this.muted ? 0 : this.volume;
+      const sleepFactor =
+        this.sleepTimerFading && this.sleepTimerEndAt
+          ? Math.min(1, Math.max(0, this.sleepTimerEndAt - Date.now()) / 15000)
+          : 1;
+      this.audioEl.volume = Math.max(0, Math.min(1, baseVol * sleepFactor));
+    }
+  }
+
+  private createProceduralImpulseResponse(ctx: AudioContext, durationSec = 1.45, decay = 2.4): AudioBuffer {
+    const length = Math.max(1, Math.floor(ctx.sampleRate * durationSec));
+    const impulse = ctx.createBuffer(2, length, ctx.sampleRate);
+    for (let ch = 0; ch < 2; ch++) {
+      const data = impulse.getChannelData(ch);
+      for (let i = 0; i < length; i++) {
+        const env = Math.pow(1 - i / length, decay);
+        data[i] = (Math.random() * 2 - 1) * env * 0.42;
+      }
+    }
+    return impulse;
+  }
+
+  private createDistortionCurve(amount: number): Float32Array<ArrayBuffer> {
+    const samples = 512;
+    const buffer = new ArrayBuffer(samples * 4);
+    const curve = new Float32Array(buffer);
+    const k = Math.max(0.01, amount * 42);
+    for (let i = 0; i < samples; i++) {
+      const x = (i * 2) / samples - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
+  }
+
+  private getReverbRoomParams(room: ReverbRoomType): { duration: number; decay: number } {
+    switch (room) {
+      case 'hall':
+        return { duration: 2.3, decay: 2.0 };
+      case 'club':
+        return { duration: 0.9, decay: 3.1 };
+      case 'cathedral':
+        return { duration: 3.6, decay: 1.5 };
+      case 'arena':
+        return { duration: 2.9, decay: 1.75 };
+      default:
+        return { duration: 1.15, decay: 2.75 };
     }
   }
 
   private applyEQNodes() {
     if (!this.ctx || this.eqFilters.length === 0) return;
     const now = this.ctx.currentTime;
+    const eqEnabled = this.eqConfig.eqEnabled !== false;
+    const toneEnabled = this.eqConfig.toneEnabled !== false;
+    const limitEnabled = this.eqConfig.limitEnabled !== false;
+    const dsp = { ...DEFAULT_DSP_EFFECTS, ...(this.eqConfig.dsp || {}) };
+    const isGraphic31 = (this.eqConfig.bandCount ?? 5) > 5;
 
+    // 5-band anchor filters (used when bandCount === 5)
     this.eqFilters.forEach((filter, idx) => {
+      const targetGain = eqEnabled && !isGraphic31 ? this.eqConfig.bands[idx] ?? 0 : 0;
       filter.gain.cancelScheduledValues(now);
-      filter.gain.setTargetAtTime(this.eqConfig.bands[idx] ?? 0, now, 0.035);
+      filter.gain.setTargetAtTime(targetGain, now, 0.03);
     });
 
+    // 31-band ISO graphic filters (used when bandCount is 10 / 20 / 31)
+    const bands31 = this.eqConfig.graphicBands31;
+    this.eq31Filters.forEach((filter, idx) => {
+      const targetGain = eqEnabled && isGraphic31 ? bands31?.[idx] ?? 0 : 0;
+      filter.gain.cancelScheduledValues(now);
+      filter.gain.setTargetAtTime(targetGain, now, 0.03);
+    });
+
+    // 6-band parametric EQ filters
+    const paramBands = this.eqConfig.parametricBands || [];
+    this.parametricFilters.forEach((filter, idx) => {
+      const p = paramBands[idx];
+      if (!p || !p.enabled || !eqEnabled) {
+        filter.type = 'peaking';
+        filter.gain.setTargetAtTime(0, now, 0.03);
+        return;
+      }
+      const mappedType: BiquadFilterType =
+        p.type === 'lowcut'
+          ? 'highpass'
+          : p.type === 'highcut'
+          ? 'lowpass'
+          : p.type === 'bell'
+          ? 'peaking'
+          : p.type;
+      filter.type = mappedType;
+      filter.frequency.setTargetAtTime(Math.max(20, Math.min(20000, p.frequency)), now, 0.025);
+      filter.Q.setTargetAtTime(Math.max(0.3, Math.min(10, p.q)), now, 0.025);
+      const gainDb = mappedType === 'highpass' || mappedType === 'lowpass' ? 0 : p.gain;
+      filter.gain.setTargetAtTime(Math.max(-15, Math.min(15, gainDb)), now, 0.03);
+    });
+
+    if (this.bassBoostFilter) {
+      const boost = toneEnabled ? Math.max(0, Math.min(12, this.eqConfig.bassBoostDb ?? 0)) : 0;
+      this.bassBoostFilter.gain.cancelScheduledValues(now);
+      this.bassBoostFilter.gain.setTargetAtTime(boost, now, 0.04);
+    }
+
+    // Loudness contour (bass + air shelf compensation)
+    if (this.loudnessLowFilter && this.loudnessHighFilter) {
+      const loud = toneEnabled ? Math.max(0, Math.min(1, dsp.loudness)) : 0;
+      this.loudnessLowFilter.gain.setTargetAtTime(loud * 6.5, now, 0.04);
+      this.loudnessHighFilter.gain.setTargetAtTime(loud * 4.5, now, 0.04);
+    }
+
+    // Gentle high-cut noise reduction filter when enabled
+    if (this.noiseCutFilter) {
+      this.noiseCutFilter.frequency.setTargetAtTime(dsp.noiseReduction ? 11500 : 22000, now, 0.04);
+    }
+
+    // Preamp with smart headroom protection
     if (this.preampGain) {
-      // Compensación automática de headroom cuando las bandas superan 0 dB para evitar recorte digital
-      const maxPositiveBand = Math.max(0, ...this.eqConfig.bands);
-      const autoHeadroomDb = maxPositiveBand > 0 ? -Math.min(4.5, maxPositiveBand * 0.35) : 0;
-      const safePreampDb = Math.max(-12, Math.min(3, this.eqConfig.preampDb)) + autoHeadroomDb;
+      const activeBandArr = isGraphic31 && bands31?.length ? bands31 : this.eqConfig.bands;
+      const maxPositiveBand = eqEnabled ? Math.max(0, ...activeBandArr) : 0;
+      const boost = toneEnabled ? Math.max(0, Math.min(12, this.eqConfig.bassBoostDb ?? 0)) : 0;
+      const autoHeadroomDb =
+        maxPositiveBand > 0 || boost > 0
+          ? -Math.min(7.5, maxPositiveBand * 0.3 + boost * 0.25)
+          : 0;
+      const safePreampDb = Math.max(-12, Math.min(6, this.eqConfig.preampDb)) + autoHeadroomDb;
       const linearPreamp = Math.pow(10, safePreampDb / 20);
       this.preampGain.gain.cancelScheduledValues(now);
       this.preampGain.gain.setTargetAtTime(linearPreamp, now, 0.035);
     }
 
+    // Real compressor stage
+    if (this.compressorNode) {
+      if (dsp.compressorEnabled) {
+        this.compressorNode.threshold.setTargetAtTime(dsp.compressorThreshold, now, 0.03);
+        this.compressorNode.ratio.setTargetAtTime(Math.max(1, Math.min(20, dsp.compressorRatio)), now, 0.03);
+        this.compressorNode.attack.setTargetAtTime(Math.max(0.001, Math.min(0.2, dsp.compressorAttack)), now, 0.03);
+        this.compressorNode.release.setTargetAtTime(Math.max(0.02, Math.min(1, dsp.compressorRelease)), now, 0.03);
+        this.compressorNode.knee.setTargetAtTime(Math.max(0, Math.min(40, dsp.compressorKnee)), now, 0.03);
+      } else {
+        this.compressorNode.threshold.setTargetAtTime(0, now, 0.03);
+        this.compressorNode.ratio.setTargetAtTime(1, now, 0.03);
+      }
+    }
+
+    // Brickwall safety limiter
+    if (this.limiter) {
+      this.limiter.threshold.setTargetAtTime(
+        limitEnabled ? Math.max(-12, Math.min(0, dsp.limiterThreshold)) : 0,
+        now,
+        0.02
+      );
+      this.limiter.ratio.setTargetAtTime(limitEnabled ? 18 : 1, now, 0.02);
+    }
+
+    // Balance L/R + mono (StereoPannerNode only allows 'explicit' or 'clamped-max')
+    if (this.balancePanner) {
+      const bal = Number.isFinite(this.eqConfig.balance)
+        ? Math.max(-1, Math.min(1, this.eqConfig.balance as number))
+        : 0;
+      this.balancePanner.pan.setTargetAtTime(bal, now, 0.03);
+      try {
+        this.balancePanner.channelCount = this.eqConfig.mono ? 1 : 2;
+        this.balancePanner.channelCountMode = this.eqConfig.mono ? 'explicit' : 'clamped-max';
+      } catch {
+        // Ignore on engines with fixed StereoPannerNode channel configuration
+      }
+    }
+
+    // Spatial / Virtualizer width
     if (this.spatialWetGain && this.dryGain) {
       const depth = Math.max(0, Math.min(1, this.eqConfig.spatialDepth));
-      const wet = this.eqConfig.spatial3D ? 0.14 * depth : 0;
-      const dry = this.eqConfig.spatial3D ? 1 - wet * 0.45 : 1;
+      const virtualizer = Math.max(0, Math.min(1, this.eqConfig.virtualizer ?? 0));
+      const effectiveWidth =
+        !this.eqConfig.mono && (this.eqConfig.spatial3D || virtualizer > 0)
+          ? this.eqConfig.spatial3D
+            ? Math.max(depth, virtualizer)
+            : virtualizer * 0.85
+          : 0;
+      const wet = effectiveWidth > 0 ? 0.18 * effectiveWidth : 0;
+      const dry = effectiveWidth > 0 ? 1 - wet * 0.35 : 1;
       this.spatialWetGain.gain.cancelScheduledValues(now);
       this.dryGain.gain.cancelScheduledValues(now);
       this.spatialWetGain.gain.setTargetAtTime(wet, now, 0.04);
       this.dryGain.gain.setTargetAtTime(dry, now, 0.04);
+      if (this.spatialPanL && this.spatialPanR) {
+        const panAmount = Math.min(0.95, 0.55 + effectiveWidth * 0.4);
+        this.spatialPanL.pan.setTargetAtTime(-panAmount, now, 0.05);
+        this.spatialPanR.pan.setTargetAtTime(panAmount, now, 0.05);
+      }
+    }
+
+    // Reverb room & mix
+    if (this.reverbConvolver && this.activeReverbRoom !== dsp.reverbRoom) {
+      this.activeReverbRoom = dsp.reverbRoom;
+      const params = this.getReverbRoomParams(dsp.reverbRoom);
+      this.reverbConvolver.buffer = this.createProceduralImpulseResponse(
+        this.ctx,
+        params.duration,
+        params.decay
+      );
+    }
+    if (this.reverbWetGain) {
+      const mix = Math.max(0, Math.min(1, this.eqConfig.reverbMix ?? 0));
+      this.reverbWetGain.gain.cancelScheduledValues(now);
+      this.reverbWetGain.gain.setTargetAtTime(mix * 0.42, now, 0.05);
+    }
+
+    // Echo / Delay
+    if (this.echoDelayNode && this.echoFeedbackGain && this.echoWetGain) {
+      this.echoDelayNode.delayTime.setTargetAtTime(Math.max(0.05, Math.min(0.95, dsp.echoDelayMs / 1000)), now, 0.05);
+      this.echoFeedbackGain.gain.setTargetAtTime(Math.max(0, Math.min(0.75, dsp.echoFeedback)), now, 0.04);
+      this.echoWetGain.gain.setTargetAtTime(Math.max(0, Math.min(1, dsp.echoMix)) * 0.42, now, 0.04);
+    }
+
+    // Chorus / Flanger LFO modulation
+    if (this.modWetGain && this.modLfo && this.modLfoGain && this.modDelayNode) {
+      const isFlanger = dsp.flangerMix >= dsp.chorusMix && dsp.flangerMix > 0.01;
+      const amount = Math.max(dsp.chorusMix, dsp.flangerMix);
+      this.modDelayNode.delayTime.setTargetAtTime(isFlanger ? 0.005 : 0.022, now, 0.04);
+      this.modLfo.frequency.setTargetAtTime(isFlanger ? 0.35 : 1.15, now, 0.04);
+      this.modLfoGain.gain.setTargetAtTime(isFlanger ? 0.0028 * dsp.flangerMix : 0.004 * dsp.chorusMix, now, 0.04);
+      this.modWetGain.gain.setTargetAtTime(amount * 0.36, now, 0.04);
+    }
+
+    // Phaser LFO dual allpass
+    if (this.phaserWetGain && this.phaserLfo && this.phaserLfoGain) {
+      this.phaserLfo.frequency.setTargetAtTime(0.45 + dsp.phaserMix * 0.85, now, 0.05);
+      this.phaserLfoGain.gain.setTargetAtTime(650 * dsp.phaserMix, now, 0.05);
+      this.phaserWetGain.gain.setTargetAtTime(dsp.phaserMix * 0.32, now, 0.05);
+    }
+
+    // Distortion WaveShaper
+    if (this.distortionNode && this.distortionWetGain) {
+      if (dsp.distortionAmount > 0.01) {
+        this.distortionNode.curve = this.createDistortionCurve(dsp.distortionAmount);
+      }
+      this.distortionWetGain.gain.setTargetAtTime(dsp.distortionAmount * 0.24, now, 0.04);
+    }
+
+    // Harmonic Exciter (gentle high-frequency air shimmer)
+    if (this.harmonicExciterGain) {
+      this.harmonicExciterGain.gain.setTargetAtTime(dsp.harmonicMix * 0.28, now, 0.04);
+    }
+
+    // Playback speed
+    if (this.audioEl && this.eqConfig.playbackRate) {
+      const rate = Math.max(0.5, Math.min(2, this.eqConfig.playbackRate));
+      if (Math.abs(this.audioEl.playbackRate - rate) > 0.005) {
+        this.audioEl.playbackRate = rate;
+      }
     }
   }
 
@@ -163,9 +440,30 @@ class PrismaTuneAudioEngine {
         this.limiter.release.value = 0.12;
 
         this.analyser = this.ctx.createAnalyser();
-        this.analyser.fftSize = 64;
+        this.analyser.fftSize = 512;
         this.analyser.smoothingTimeConstant = 0.78;
 
+        this.bassBoostFilter = this.ctx.createBiquadFilter();
+        this.bassBoostFilter.type = 'lowshelf';
+        this.bassBoostFilter.frequency.value = 85;
+        this.bassBoostFilter.gain.value = 0;
+
+        this.loudnessLowFilter = this.ctx.createBiquadFilter();
+        this.loudnessLowFilter.type = 'lowshelf';
+        this.loudnessLowFilter.frequency.value = 100;
+        this.loudnessLowFilter.gain.value = 0;
+
+        this.loudnessHighFilter = this.ctx.createBiquadFilter();
+        this.loudnessHighFilter.type = 'highshelf';
+        this.loudnessHighFilter.frequency.value = 8500;
+        this.loudnessHighFilter.gain.value = 0;
+
+        this.noiseCutFilter = this.ctx.createBiquadFilter();
+        this.noiseCutFilter.type = 'lowpass';
+        this.noiseCutFilter.frequency.value = 22000;
+        this.noiseCutFilter.Q.value = 0.6;
+
+        // 5-band anchor filters
         const freqs = [60, 230, 910, 3600, 14000];
         this.eqFilters = freqs.map((f, idx) => {
           const filter = this.ctx!.createBiquadFilter();
@@ -175,16 +473,63 @@ class PrismaTuneAudioEngine {
           return filter;
         });
 
-        this.preampGain.connect(this.eqFilters[0]);
-        for (let i = 0; i < this.eqFilters.length - 1; i++) {
-          this.eqFilters[i].connect(this.eqFilters[i + 1]);
-        }
+        // 31-band ISO graphic EQ filters
+        this.eq31Filters = ISO_31_FREQUENCIES.map((f, idx) => {
+          const filter = this.ctx!.createBiquadFilter();
+          filter.type =
+            idx === 0 ? 'lowshelf' : idx === ISO_31_FREQUENCIES.length - 1 ? 'highshelf' : 'peaking';
+          filter.frequency.value = f;
+          filter.Q.value = 4.2;
+          filter.gain.value = 0;
+          return filter;
+        });
 
-        const eqOut = this.eqFilters[this.eqFilters.length - 1];
+        // 6-band Parametric EQ filters
+        this.parametricFilters = Array.from({ length: 6 }, () => {
+          const filter = this.ctx!.createBiquadFilter();
+          filter.type = 'peaking';
+          filter.frequency.value = 1000;
+          filter.Q.value = 1.0;
+          filter.gain.value = 0;
+          return filter;
+        });
+
+        // Series EQ chain: preamp -> bassBoost -> loudness -> noiseCut -> eq5 -> eq31 -> parametric
+        this.preampGain.connect(this.bassBoostFilter);
+        this.bassBoostFilter.connect(this.loudnessLowFilter);
+        this.loudnessLowFilter.connect(this.loudnessHighFilter);
+        this.loudnessHighFilter.connect(this.noiseCutFilter);
+
+        let cursor: AudioNode = this.noiseCutFilter;
+        for (const f of this.eqFilters) {
+          cursor.connect(f);
+          cursor = f;
+        }
+        for (const f of this.eq31Filters) {
+          cursor.connect(f);
+          cursor = f;
+        }
+        for (const f of this.parametricFilters) {
+          cursor.connect(f);
+          cursor = f;
+        }
+        const eqOut = cursor;
+
+        // Compressor + Balance stage before parallel wet sends
+        this.compressorNode = this.ctx.createDynamicsCompressor();
+        this.compressorNode.threshold.value = 0;
+        this.compressorNode.ratio.value = 1;
+        eqOut.connect(this.compressorNode);
+
+        this.balancePanner = this.ctx.createStereoPanner();
+        this.balancePanner.pan.value = 0;
+        this.compressorNode.connect(this.balancePanner);
+        const busOut = this.balancePanner;
+
         this.dryGain = this.ctx.createGain();
         this.spatialWetGain = this.ctx.createGain();
 
-        // Filtro paso-alto antes de la rama espacial para evitar interferencia de fase en graves/medios-bajos
+        // Spatial Haas stereo widening branch
         this.spatialHighPass = this.ctx.createBiquadFilter();
         this.spatialHighPass.type = 'highpass';
         this.spatialHighPass.frequency.value = 340;
@@ -200,10 +545,10 @@ class PrismaTuneAudioEngine {
         this.spatialPanR = this.ctx.createStereoPanner();
         this.spatialPanR.pan.value = 0.65;
 
-        eqOut.connect(this.dryGain);
+        busOut.connect(this.dryGain);
         this.dryGain.connect(this.masterGain);
 
-        eqOut.connect(this.spatialHighPass);
+        busOut.connect(this.spatialHighPass);
         this.spatialHighPass.connect(this.spatialDelayL);
         this.spatialHighPass.connect(this.spatialDelayR);
         this.spatialDelayL.connect(this.spatialPanL);
@@ -211,6 +556,87 @@ class PrismaTuneAudioEngine {
         this.spatialPanL.connect(this.spatialWetGain);
         this.spatialPanR.connect(this.spatialWetGain);
         this.spatialWetGain.connect(this.masterGain);
+
+        // Reverb convolver procedural (offline/APK safe)
+        this.reverbConvolver = this.ctx.createConvolver();
+        this.reverbConvolver.buffer = this.createProceduralImpulseResponse(this.ctx, 1.15, 2.75);
+        this.reverbWetGain = this.ctx.createGain();
+        this.reverbWetGain.gain.value = 0;
+        busOut.connect(this.reverbConvolver);
+        this.reverbConvolver.connect(this.reverbWetGain);
+        this.reverbWetGain.connect(this.masterGain);
+
+        // Echo / Delay branch with feedback loop
+        this.echoDelayNode = this.ctx.createDelay(1.0);
+        this.echoDelayNode.delayTime.value = 0.28;
+        this.echoFeedbackGain = this.ctx.createGain();
+        this.echoFeedbackGain.gain.value = 0.35;
+        this.echoWetGain = this.ctx.createGain();
+        this.echoWetGain.gain.value = 0;
+        busOut.connect(this.echoDelayNode);
+        this.echoDelayNode.connect(this.echoFeedbackGain);
+        this.echoFeedbackGain.connect(this.echoDelayNode);
+        this.echoDelayNode.connect(this.echoWetGain);
+        this.echoWetGain.connect(this.masterGain);
+
+        // Chorus / Flanger LFO modulation branch
+        this.modDelayNode = this.ctx.createDelay(0.1);
+        this.modDelayNode.delayTime.value = 0.022;
+        this.modLfo = this.ctx.createOscillator();
+        this.modLfo.type = 'sine';
+        this.modLfo.frequency.value = 1.15;
+        this.modLfoGain = this.ctx.createGain();
+        this.modLfoGain.gain.value = 0;
+        this.modLfo.connect(this.modLfoGain);
+        this.modLfoGain.connect(this.modDelayNode.delayTime);
+        this.modLfo.start();
+        this.modWetGain = this.ctx.createGain();
+        this.modWetGain.gain.value = 0;
+        busOut.connect(this.modDelayNode);
+        this.modDelayNode.connect(this.modWetGain);
+        this.modWetGain.connect(this.masterGain);
+
+        // Phaser dual all-pass LFO branch
+        this.phaserFilter1 = this.ctx.createBiquadFilter();
+        this.phaserFilter1.type = 'allpass';
+        this.phaserFilter1.frequency.value = 750;
+        this.phaserFilter2 = this.ctx.createBiquadFilter();
+        this.phaserFilter2.type = 'allpass';
+        this.phaserFilter2.frequency.value = 1400;
+        this.phaserLfo = this.ctx.createOscillator();
+        this.phaserLfo.frequency.value = 0.5;
+        this.phaserLfoGain = this.ctx.createGain();
+        this.phaserLfoGain.gain.value = 0;
+        this.phaserLfo.connect(this.phaserLfoGain);
+        this.phaserLfoGain.connect(this.phaserFilter1.frequency);
+        this.phaserLfoGain.connect(this.phaserFilter2.frequency);
+        this.phaserLfo.start();
+        this.phaserWetGain = this.ctx.createGain();
+        this.phaserWetGain.gain.value = 0;
+        busOut.connect(this.phaserFilter1);
+        this.phaserFilter1.connect(this.phaserFilter2);
+        this.phaserFilter2.connect(this.phaserWetGain);
+        this.phaserWetGain.connect(this.masterGain);
+
+        // Distortion / Warm Saturation branch
+        this.distortionNode = this.ctx.createWaveShaper();
+        this.distortionNode.curve = this.createDistortionCurve(0.1);
+        this.distortionNode.oversample = '2x';
+        this.distortionWetGain = this.ctx.createGain();
+        this.distortionWetGain.gain.value = 0;
+        busOut.connect(this.distortionNode);
+        this.distortionNode.connect(this.distortionWetGain);
+        this.distortionWetGain.connect(this.masterGain);
+
+        // Harmonic Exciter (high-frequency shimmer)
+        this.harmonicExciterFilter = this.ctx.createBiquadFilter();
+        this.harmonicExciterFilter.type = 'highpass';
+        this.harmonicExciterFilter.frequency.value = 3800;
+        this.harmonicExciterGain = this.ctx.createGain();
+        this.harmonicExciterGain.gain.value = 0;
+        busOut.connect(this.harmonicExciterFilter);
+        this.harmonicExciterFilter.connect(this.harmonicExciterGain);
+        this.harmonicExciterGain.connect(this.masterGain);
 
         this.masterGain.connect(this.limiter);
         this.limiter.connect(this.analyser);
@@ -298,6 +724,25 @@ class PrismaTuneAudioEngine {
       // Solo actualizar la barra de progreso cuando la canción realmente empezó a sonar
       if (this.hasStartedPlayback && !this.isLoading) {
         this.currentTime = el.currentTime || 0;
+        // Crossfade real: inicia fade-out suave antes de terminar la canción
+        if (
+          this.crossfadeSec >= 1 &&
+          this.isPlaying &&
+          this.duration > this.crossfadeSec + 3 &&
+          this.crossfadeTriggeredSeq !== seq
+        ) {
+          const remaining = this.duration - this.currentTime;
+          if (remaining <= this.crossfadeSec && remaining > 0.15) {
+            this.crossfadeTriggeredSeq = seq;
+            this.fadeInPending = true;
+            if (this.ctx && this.masterGain && this.mediaSource) {
+              const now = this.ctx.currentTime;
+              this.masterGain.gain.cancelScheduledValues(now);
+              this.masterGain.gain.setValueAtTime(Math.max(0.001, this.masterGain.gain.value), now);
+              this.masterGain.gain.linearRampToValueAtTime(0.001, now + remaining);
+            }
+          }
+        }
       }
       this.emit();
     };
@@ -315,7 +760,16 @@ class PrismaTuneAudioEngine {
       if (this.ctx && this.ctx.state === 'suspended') {
         void this.ctx.resume().catch(() => {});
       }
-      this.applyInternalGain();
+      if (this.fadeInPending && this.crossfadeSec >= 1 && this.ctx && this.masterGain && this.mediaSource) {
+        const now = this.ctx.currentTime;
+        const target = this.getCleanMasterLevel();
+        this.masterGain.gain.cancelScheduledValues(now);
+        this.masterGain.gain.setValueAtTime(0.001, now);
+        this.masterGain.gain.linearRampToValueAtTime(target, now + Math.min(3.5, this.crossfadeSec * 0.7));
+        this.fadeInPending = false;
+      } else {
+        this.applyInternalGain();
+      }
       this.hasStartedPlayback = true;
       this.isPlaying = true;
       this.isLoading = false;
@@ -421,6 +875,86 @@ class PrismaTuneAudioEngine {
     this.listeners.forEach((fn) => fn());
   }
 
+  getSleepTimerState(): SleepTimerState {
+    if (!this.sleepTimerEndAt) {
+      return {
+        active: false,
+        endAt: null,
+        remainingSec: 0,
+        totalMinutes: 0,
+        fadingOut: false,
+      };
+    }
+    const remainingSec = Math.max(0, Math.ceil((this.sleepTimerEndAt - Date.now()) / 1000));
+    return {
+      active: remainingSec > 0,
+      endAt: this.sleepTimerEndAt,
+      remainingSec,
+      totalMinutes: this.sleepTimerTotalMinutes,
+      fadingOut: this.sleepTimerFading,
+    };
+  }
+
+  startSleepTimer(minutes: number) {
+    this.cancelSleepTimer(false);
+    const safeMins = Math.max(1, Math.min(240, Math.round(minutes)));
+    this.sleepTimerTotalMinutes = safeMins;
+    this.sleepTimerEndAt = Date.now() + safeMins * 60 * 1000;
+    this.sleepTimerFading = false;
+
+    this.sleepTimerInterval = window.setInterval(() => {
+      if (!this.sleepTimerEndAt) {
+        this.cancelSleepTimer();
+        return;
+      }
+      const remMs = this.sleepTimerEndAt - Date.now();
+      if (remMs <= 15000 && remMs > 0) {
+        this.sleepTimerFading = true;
+        this.applyInternalGain(0.15);
+      }
+      if (remMs <= 0) {
+        this.pause();
+        this.cancelSleepTimer(false);
+        this.applyInternalGain(0.05);
+      }
+      this.emit();
+    }, 1000);
+    this.emit();
+  }
+
+  cancelSleepTimer(shouldEmit = true) {
+    if (this.sleepTimerInterval !== null) {
+      window.clearInterval(this.sleepTimerInterval);
+      this.sleepTimerInterval = null;
+    }
+    this.sleepTimerEndAt = null;
+    this.sleepTimerTotalMinutes = 0;
+    this.sleepTimerFading = false;
+    this.applyInternalGain(0.05);
+    if (shouldEmit) this.emit();
+  }
+
+  setCrossfadeSec(sec: number) {
+    this.crossfadeSec = Math.max(0, Math.min(8, Math.round(sec)));
+    this.emit();
+  }
+
+  getDiagnostics(): AudioEngineDiagnostics {
+    return {
+      contextState: this.ctx ? this.ctx.state : 'uninitialized',
+      sampleRate: this.ctx ? this.ctx.sampleRate : null,
+      activeTrackId: this.activeTrack?.id || null,
+      isPlaying: this.isPlaying,
+      isLoading: this.isLoading,
+      hasMediaSource: Boolean(this.mediaSource),
+      sinkId: this.sinkId || 'default',
+      crossfadeSec: this.crossfadeSec,
+      sleepTimerActive: Boolean(this.sleepTimerEndAt),
+      cachedUrlsCount: audioCache.size(),
+      lastError: this.error,
+    };
+  }
+
   getState(): AudioEngineState {
     return {
       track: this.activeTrack,
@@ -432,6 +966,7 @@ class PrismaTuneAudioEngine {
       volume: this.volume,
       muted: this.muted,
       eq: this.eqConfig,
+      sleepTimer: this.getSleepTimerState(),
     };
   }
 
@@ -448,6 +983,56 @@ class PrismaTuneAudioEngine {
       return true;
     }
     return false;
+  }
+
+  getTimeDomainData(target: Uint8Array<ArrayBuffer>): boolean {
+    if (this.analyser && this.isPlaying && !this.muted) {
+      this.analyser.getByteTimeDomainData(target);
+      return true;
+    }
+    return false;
+  }
+
+  getAudioMeters(): AudioMetersSnapshot {
+    if (!this.analyser || !this.isPlaying || this.muted) {
+      return { rmsDb: -60, peakDb: -60, vuPercent: 0, clipping: false, lufsApprox: -60 };
+    }
+    const len = this.analyser.fftSize;
+    const buf = new Float32Array(new ArrayBuffer(len * 4));
+    this.analyser.getFloatTimeDomainData(buf);
+    let sumSq = 0;
+    let peak = 0;
+    for (let i = 0; i < len; i++) {
+      const s = buf[i];
+      const abs = Math.abs(s);
+      if (abs > peak) peak = abs;
+      sumSq += s * s;
+    }
+    const rms = Math.sqrt(sumSq / len);
+    const rmsDb = rms > 0.00001 ? Math.max(-60, 20 * Math.log10(rms)) : -60;
+    const peakDb = peak > 0.00001 ? Math.max(-60, 20 * Math.log10(peak)) : -60;
+    const now = performance.now();
+    if (peakDb > this.peakHoldDb || now - this.peakHoldTime > 1200) {
+      this.peakHoldDb = peakDb;
+      this.peakHoldTime = now;
+    }
+    const vuPercent = Math.max(0, Math.min(100, ((rmsDb + 48) / 48) * 100));
+    return {
+      rmsDb: Math.round(rmsDb * 10) / 10,
+      peakDb: Math.round(this.peakHoldDb * 10) / 10,
+      vuPercent: Math.round(vuPercent),
+      clipping: peak >= 0.98,
+      lufsApprox: Math.round((rmsDb - 0.691) * 10) / 10,
+    };
+  }
+
+  setPlaybackRate(rate: number) {
+    const clamped = Math.max(0.5, Math.min(2, rate));
+    this.eqConfig = { ...this.eqConfig, playbackRate: clamped };
+    if (this.audioEl) {
+      this.audioEl.playbackRate = clamped;
+    }
+    this.emit();
   }
 
   setVolume(vol: number) {

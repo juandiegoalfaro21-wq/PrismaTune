@@ -49,6 +49,10 @@ class AudioMemoryCache {
     return this.entries.has(trackId);
   }
 
+  size(): number {
+    return this.entries.size;
+  }
+
   get(trackId: string): CachedAudioEntry | null {
     return this.entries.get(trackId) || null;
   }

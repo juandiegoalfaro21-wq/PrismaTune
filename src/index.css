@@ -649,3 +649,268 @@
   border-color: rgba(224, 242, 254, 0.38);
 }
 
+/* ==================== COVER FLOW & OPTICAL LIQUID GLASS SYSTEM ==================== */
+:root {
+  --aurora-primary-rgb: 245, 146, 28;
+  --aurora-secondary-rgb: 214, 54, 42;
+  --aurora-accent-rgb: 255, 206, 84;
+}
+
+@keyframes auroraDriftA {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 8%, 0) scale(1.12);
+  }
+}
+
+@keyframes auroraDriftB {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-8%, -6%, 0) scale(0.94);
+  }
+}
+
+@keyframes auroraDriftC {
+  0%, 100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(5%, -9%, 0) scale(1.08);
+  }
+}
+
+.aurora-blob-a {
+  animation: auroraDriftA 18s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-blob-b {
+  animation: auroraDriftB 22s ease-in-out infinite;
+  will-change: transform;
+}
+
+.aurora-blob-c {
+  animation: auroraDriftC 20s ease-in-out infinite;
+  will-change: transform;
+}
+
+/* Floating top capsule bar (reference-matched warm/cover-tinted Liquid Glass) */
+.liquid-glass-topbar {
+  background:
+    radial-gradient(110% 140% at 18% 0%, rgba(255, 255, 255, 0.28) 0%, transparent 48%),
+    radial-gradient(90% 120% at 88% 100%, rgba(var(--aurora-accent-rgb), 0.16) 0%, transparent 55%),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.18) 0%,
+      rgba(var(--aurora-primary-rgb), 0.14) 55%,
+      rgba(16, 12, 18, 0.34) 100%
+    );
+  backdrop-filter: blur(32px) saturate(195%) contrast(106%);
+  -webkit-backdrop-filter: blur(32px) saturate(195%) contrast(106%);
+  border: 1px solid rgba(255, 255, 255, 0.32);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56),
+    inset 0 -1.5px 4px rgba(0, 0, 0, 0.28),
+    inset 1px 0 0 rgba(255, 255, 255, 0.18),
+    0 20px 44px -14px rgba(0, 0, 0, 0.58),
+    0 0 28px -10px rgba(var(--aurora-primary-rgb), 0.42);
+  transition: background 700ms ease, box-shadow 700ms ease, border-color 400ms ease;
+}
+
+/* Floating bottom pill dock (reference-matched frosted translucent glass bar) */
+.liquid-glass-bottom-dock {
+  background:
+    radial-gradient(120% 140% at 22% 0%, rgba(255, 255, 255, 0.32) 0%, transparent 46%),
+    linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.24) 0%,
+      rgba(255, 255, 255, 0.11) 50%,
+      rgba(22, 18, 26, 0.34) 100%
+    );
+  backdrop-filter: blur(36px) saturate(200%) contrast(108%);
+  -webkit-backdrop-filter: blur(36px) saturate(200%) contrast(108%);
+  border: 1px solid rgba(255, 255, 255, 0.38);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.26),
+    0 24px 56px -12px rgba(0, 0, 0, 0.7),
+    0 0 36px -12px rgba(var(--aurora-accent-rgb), 0.28);
+  transition: box-shadow 700ms ease, border-color 400ms ease;
+}
+
+.liquid-glass-embedded-pill {
+  background: linear-gradient(
+    180deg,
+    rgba(255, 255, 255, 0.24) 0%,
+    rgba(255, 255, 255, 0.1) 60%,
+    rgba(18, 16, 22, 0.26) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  box-shadow:
+    inset 0 1px 0.5px rgba(255, 255, 255, 0.5),
+    inset 0 -1px 3px rgba(0, 0, 0, 0.24);
+}
+
+.liquid-glass-search-inset {
+  background: linear-gradient(
+    180deg,
+    rgba(10, 8, 14, 0.48) 0%,
+    rgba(16, 12, 22, 0.36) 100%
+  );
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.42),
+    inset 0 -0.5px 0 rgba(255, 255, 255, 0.18);
+}
+
+/* Elegant translucent outlined digital clock (inspired by reference image "9:14") */
+.clock-outlined-glass {
+  font-family: var(--font-display);
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: rgba(255, 255, 255, 0.14);
+  -webkit-text-stroke: 1.7px rgba(255, 255, 255, 0.88);
+  text-shadow:
+    0 2px 18px rgba(0, 0, 0, 0.26),
+    0 0 26px rgba(var(--aurora-accent-rgb), 0.28);
+  letter-spacing: 0.02em;
+}
+
+.christmas-theme-active .clock-outlined-glass {
+  color: rgba(240, 249, 255, 0.18);
+  -webkit-text-stroke: 1.7px rgba(240, 249, 255, 0.94);
+  text-shadow:
+    0 2px 18px rgba(2, 6, 23, 0.45),
+    0 0 28px rgba(186, 230, 253, 0.4);
+}
+
+/* 3D Cover Flow Card Optical Edge Sheen */
+.coverflow-card-active {
+  border: 1px solid rgba(255, 255, 255, 0.56);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.65),
+    0 34px 70px -14px rgba(0, 0, 0, 0.72),
+    0 0 56px -14px rgba(var(--aurora-primary-rgb), 0.52);
+}
+
+.coverflow-card-side {
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  box-shadow: 0 22px 44px -16px rgba(0, 0, 0, 0.62);
+}
+
+/* Subtle reflection beneath floating covers */
+.coverflow-stage-perspective {
+  perspective: 1350px;
+  perspective-origin: 50% 48%;
+}
+
+.christmas-theme-active .liquid-glass-topbar {
+  background:
+    radial-gradient(120% 130% at 20% 0%, rgba(224, 242, 254, 0.26) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(16, 40, 62, 0.62) 0%, rgba(8, 22, 38, 0.54) 100%);
+  border-color: rgba(224, 242, 254, 0.38);
+}
+
+.christmas-theme-active .liquid-glass-bottom-dock {
+  background:
+    radial-gradient(120% 130% at 20% 0%, rgba(224, 242, 254, 0.28) 0%, transparent 50%),
+    linear-gradient(180deg, rgba(14, 34, 54, 0.68) 0%, rgba(8, 20, 34, 0.62) 100%);
+  border-color: rgba(224, 242, 254, 0.4);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .aurora-blob-a,
+  .aurora-blob-b,
+  .aurora-blob-c {
+    animation: none !important;
+  }
+}
+
+/* ==================== POWER SAVER / LITE PERFORMANCE MODE ==================== */
+.power-saver-mode .aurora-blob-a,
+.power-saver-mode .aurora-blob-b,
+.power-saver-mode .aurora-blob-c,
+.power-saver-mode .animate-wave-slow,
+.power-saver-mode .christmas-bulb {
+  animation: none !important;
+  filter: blur(28px) !important;
+}
+
+.power-saver-mode .liquid-glass-topbar,
+.power-saver-mode .liquid-glass-bottom-dock,
+.power-saver-mode .glass-surface,
+.power-saver-mode .glass-surface-subtle,
+.power-saver-mode .ios-glass-pill,
+.power-saver-mode .ios-glass-capsule,
+.power-saver-mode .ios-glass-miniplayer {
+  backdrop-filter: blur(10px) saturate(120%) !important;
+  -webkit-backdrop-filter: blur(10px) saturate(120%) !important;
+}
+
+/* ==================== ICON STYLES ==================== */
+.icon-style-liquid {
+  border-radius: 28%;
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1.5px 1px rgba(255, 255, 255, 0.56),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.32),
+    0 12px 26px -8px rgba(0, 0, 0, 0.55);
+  backdrop-filter: blur(16px) saturate(165%);
+}
+
+.icon-style-ios27 {
+  border-radius: 24%;
+  border: 1px solid rgba(255, 255, 255, 0.5);
+  box-shadow:
+    inset 0 2px 3px rgba(255, 255, 255, 0.72),
+    inset 0 -3px 10px rgba(0, 0, 0, 0.36),
+    0 16px 32px -10px rgba(0, 0, 0, 0.62);
+}
+
+.icon-style-christmas3d {
+  border-radius: 26%;
+  border: 1.5px solid rgba(254, 240, 138, 0.65);
+  box-shadow:
+    inset 0 2px 4px rgba(255, 255, 255, 0.78),
+    inset 0 -3px 12px rgba(185, 28, 28, 0.48),
+    0 14px 30px -8px rgba(251, 191, 36, 0.42),
+    0 0 18px -4px rgba(186, 230, 253, 0.42);
+}
+
+/* ==================== LANDSCAPE / MOVIE MODE & THEMES ==================== */
+@media (orientation: landscape) and (max-height: 540px) {
+  .cinema-landscape-compact {
+    padding-top: 3.25rem !important;
+    padding-bottom: 4.5rem !important;
+  }
+}
+
+.theme-light-glass {
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.25) 0%, #cbd5e1 100%) !important;
+  color: #0f172a !important;
+}
+
+.theme-walkman-mode {
+  background: linear-gradient(160deg, #1b1510 0%, #0d1320 60%, #1a100c 100%) !important;
+}
+
+.theme-futuristic-mode {
+  background: radial-gradient(110% 90% at 50% 0%, rgba(6, 182, 212, 0.2) 0%, #030712 75%) !important;
+}
+
+.large-text-mode {
+  font-size: 112%;
+}
+
+.high-contrast-mode .glass-surface,
+.high-contrast-mode .glass-surface-subtle,
+.high-contrast-mode .liquid-glass-topbar,
+.high-contrast-mode .liquid-glass-bottom-dock {
+  border-color: rgba(255, 255, 255, 0.72) !important;
+  background: rgba(0, 0, 0, 0.88) !important;
+}
+

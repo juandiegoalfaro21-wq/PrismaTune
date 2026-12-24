@@ -1,0 +1,86 @@
+# PrismaTune v4.0.0 — Sistema Multimedia & Launcher Liquid Glass
+
+Centro multimedia, reproductor de audio profesional y launcher todo-en-uno con diseño **Liquid Glass**, **Cover Flow 3D**, **Ecualizador de Estudio de 4 vistas**, **7 visualizadores a 60 fps**, **Estudio Musical**, **Descubrimiento con IA**, **Podcasts RSS**, **Radio FM real**, **Modo Navideño automático (1–25 de diciembre)** y soporte nativo Android mediante **Capacitor**.
+
+> **Versión actual:** `v4.0.0` (2026-12-24)  
+> **Ver historial completo de cambios:** [`CHANGELOG.md`](./CHANGELOG.md)
+
+---
+
+## Cómo obtener el APK real en GitHub (automático)
+
+Este repositorio incluye un flujo automático de **GitHub Actions** ([`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml)) que compila el **APK real de Android** usando **Node.js 20 + Java 17 + Android SDK + Capacitor + Gradle** cada vez que subes cambios a `main`:
+
+1. Sube este proyecto a tu repositorio de GitHub (usando el botón de GitHub en AI Studio).
+2. Ve a la pestaña **Actions** de tu repositorio en GitHub y espera unos minutos a que termine **`Compilar APK Android (PrismaTune)`** (o ejecútalo manualmente con **Run workflow**).
+3. Cuando termine en verde, descarga **`PrismaTune-v4.0.0.apk`** desde:
+   - La sección **Releases** de tu repositorio (se publica automáticamente con el APK y el ZIP).
+   - O desde el apartado **Artifacts** dentro de la ejecución en **Actions**.
+
+### Opción rápida con el ZIP incluido
+También se incluye el paquete web listo para convertidores **ZIP a APK** en:
+- `downloads/PrismaTune-APK.zip` (con `index.html`, `manifest.json`, íconos y todos los recursos en rutas relativas `./`).
+
+---
+
+## Todo lo que incluye PrismaTune v4.0.0
+
+### 1. Reproductor Principal & Diseño Visual
+- **Carrusel Cover Flow 3D** con iluminación, sombras suaves y reflejos Liquid Glass.
+- **Fondo dinámico aurora** que se tiñe automáticamente con el color dominante de la carátula activa.
+- **Barra superior flotante** y **controles inferiores translúcidos** con barra de progreso ondulada animada.
+- **Click Wheel clásico carmesí** opcional con sonido de clic.
+- **Volumen interno independiente** e **indicador real de batería** (`navigator.getBattery()`).
+- **4 temas visuales**: Oscuro Liquid Glass, Claro Liquid Glass, Walkman Classic y Futurista.
+- **Accesibilidad**: modos **Texto Grande** y **Alto Contraste**.
+- **Modo Navideño automático**: se activa únicamente del **1 al 25 de diciembre** (nieve realista, pueblo navideño, luces y barra temática con casita, árbol y muñeco de nieve) y se bloquea automáticamente fuera de esas fechas.
+
+### 2. Ecualizador Profesional de 4 Vistas + Rack DSP Real
+1. **Sliders Verticales (5, 10, 20 y hasta 31 bandas ISO)** con faders luminosos, `Reset`, `Save`, `Custom`, `Equ`, `Tone`, `Limit` y curva en vivo.
+2. **Ecualizador Limpio Móvil** con curva continua y nodos arrastrables.
+3. **Paramétrico Profesional (estilo FabFilter)** de 6 bandas (`Bell`, `Shelf`, `Low/High Cut`) sobre analizador FFT en vivo.
+4. **Hardware / Studio Rack** con perillas rotativas SVG (`LLF`, `LF`, `MF`, `HF`, `Gain`, `Thresh`, `Ratio`, `Q`, `Attack`, `Release`) y medidores **RMS / Peak / LUFS / CLIP**.
+- **25 presets de estudio** + presets personalizados.
+- **DSP real (Web Audio API)**: Reverb por salas (Estudio, Club, Sala, Estadio, Catedral), Eco/Delay, Chorus, Flanger, Phaser, Distorsión, Loudness, Excitador armónico, Reducción de ruido, Compresor, Limitador brickwall, Balance L/R, Mono, Velocidad (0.5x–2x) y Audio Espacial 3D.
+- **14 perfiles de sonido**: `Sony ClearAudio`, `Walkman Hi-Res`, `iPod Classic`, `Hi-Fi`, `Espacial (Dolby-style)`, `DJ Club`, `Karaoke`, `Fiesta`, `Estudio`, `Cine`, `Retro`, `Coche`, `Ahorro` y `Estándar`.
+
+### 3. Visualizadores 60 fps & Modo Película
+- **7 modos**: `Espectro`, `Barras 3D`, `Ondas`, `Circular`, `Partículas`, `MilkDrop` y `Bajos/Agudos`.
+- Medición en vivo de **RMS / Peak / CLIP**.
+- **Modo Cine horizontal** con bloqueo de rotación (`landscape`), pantalla completa y soporte nativo Android (`fullSensor`).
+
+### 4. Estudio Musical e Instrumentos Virtuales
+- **10 instrumentos sintetizados**: Piano, Guitarra, Bajo, Violín, Flauta, Arpa, Órgano, Saxofón, Trompeta y Synth.
+- **Caja de ritmos de 16 pasos** (Kick, Snare, Hi-Hat, Clap).
+- **Metrónomo** con Tap Tempo y compases `3/4`, `4/4` y `6/8`.
+- **Afinador cromático real** con micrófono.
+
+### 5. Descubrimiento IA, Podcasts RSS & Radio
+- **Asistente Musical con IA** (recomendaciones, análisis, BPM, tonalidad, acordes y playlists vía `/api/ai/music-assistant` — requiere `GEMINI_API_KEY` en el servidor).
+- **18 géneros mundiales**.
+- **Podcasts y Audiolibros RSS reales** (Radio Ambulante, TED en Español, Song Exploder o feeds propios) con velocidad variable y memoria de posición.
+- **Radio FM real en español** (Costa Rica y respaldo).
+- **Spotify y SoundCloud integrados**.
+
+### 6. Biblioteca Local, Estadísticas & Utilidades
+- Soporte de música local real (240+ extensiones, carpetas reales, transcodificación FFmpeg y MIDI).
+- Crossfade, Temporizador de sueño, Letras `.lrc` sincronizadas, Cola inteligente, Editor de etiquetas/carátulas, Recortador de tonos `.wav`.
+- Estadísticas reales de escucha, gráficos Top Artistas / Canciones / Géneros, ficha técnica y exportación **M3U8**.
+- Transferencia Wi-Fi local (`/wifi-upload`), Bluetooth/audífonos reales, Video local, Modo Coche, Calculadora, Calendario, Cámara, Galería, Notas, Grabadora de voz, Brújula/Linterna, Reloj/Temporizador, Diagnósticos y respaldo JSON.
+- Bloqueo por **PIN SHA-256** para la sección de Aplicaciones.
+
+---
+
+## Notas honestas de hardware y licencias
+- Algunas tecnologías propietarias o dependientes de hardware (**Dolby Atmos certificado**, **decodificación DSD nativa** y **sintonizador FM físico**) dependen del dispositivo Android y sus licencias del fabricante; PrismaTune incluye equivalentes DSP/streaming reales por software donde aplica.
+- El **Asistente Musical IA** y el **proxy de Podcasts RSS** requieren ejecutar el backend (`server.ts`) con `GEMINI_API_KEY` configurada (ver `.env.example`).
+
+---
+
+## Desarrollo local
+```bash
+npm install
+npm run dev      # Inicia frontend + backend en http://localhost:3000
+npm run lint     # Verificación TypeScript
+npm run build    # Compilación de producción
+```

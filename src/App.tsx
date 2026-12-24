@@ -1,22 +1,13 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowLeft,
-  FolderPlus,
-  Grid,
-  Home,
   Lock,
-  Maximize2,
-  MoreHorizontal,
-  Search,
-  Sliders,
-  Snowflake,
-  Sparkles,
-  TreePine,
   Volume2,
   VolumeX,
   WifiOff,
   X,
 } from 'lucide-react';
+import { AmbientVisualizerModal } from './components/AmbientVisualizerModal';
 import { AppLauncherGrid } from './components/AppLauncherGrid';
 import { AppleLibraryView, LibraryCategoryId } from './components/AppleLibraryView';
 import { AudioWaveBackground } from './components/AudioWaveBackground';
@@ -27,24 +18,46 @@ import {
   SnowCap,
 } from './components/ChristmasDecorations';
 import { ConnectHubView } from './components/ConnectHubView';
+import { CoverFlowStage } from './components/CoverFlowStage';
 import { CrimsonClickWheel } from './components/CrimsonClickWheel';
-import { Equalizer3D } from './components/Equalizer3D';
-import { FloatingDockTabId, FloatingPlayerDock } from './components/FloatingPlayerDock';
+import { FloatingPlayerDock } from './components/FloatingPlayerDock';
+import { FloatingTopBar } from './components/FloatingTopBar';
 import { HomePlayerScreen } from './components/HomePlayerScreen';
-import { StatusBar } from './components/StatusBar';
+import { LyricsSheet } from './components/LyricsSheet';
+import { PinLockModal } from './components/PinLockModal';
+import { SmartQueueSheet } from './components/SmartQueueSheet';
+import {
+  APP_COLOR_PALETTES,
+  CoverPalette,
+  DEFAULT_COVER_PALETTE,
+  extractCoverPalette,
+  getCachedPalette,
+  getResolvedTrackCover,
+} from './services/colorExtractor';
+import { AudioCutterModule } from './components/modules/AudioCutterModule';
 import { BluetoothModule } from './components/modules/BluetoothModule';
 import { CalculatorModule } from './components/modules/CalculatorModule';
 import { CalendarModule } from './components/modules/CalendarModule';
 import { CameraModule } from './components/modules/CameraModule';
+import { CarModeModule } from './components/modules/CarModeModule';
 import { ClockTimerModule } from './components/modules/ClockTimerModule';
 import { CompassTorchModule } from './components/modules/CompassTorchModule';
+import { ProEqualizerStudio } from './components/ProEqualizerStudio';
+import { DiscoverModule } from './components/modules/DiscoverModule';
+import { MusicStudioModule } from './components/modules/MusicStudioModule';
+import { PodcastsModule } from './components/modules/PodcastsModule';
+import { StatsSocialModule } from './components/modules/StatsSocialModule';
+import { DiagnosticsModule } from './components/modules/DiagnosticsModule';
 import { GalleryModule } from './components/modules/GalleryModule';
 import { LocalMusicModule } from './components/modules/LocalMusicModule';
+import { LocalVideoModule } from './components/modules/LocalVideoModule';
 import { NotesModule } from './components/modules/NotesModule';
 import { SettingsModule } from './components/modules/SettingsModule';
 import { StreamingHubModule } from './components/modules/StreamingHubModule';
+import { TagEditorModal } from './components/modules/TagEditorModal';
 import { VoiceRecorderModule } from './components/modules/VoiceRecorderModule';
 import { WebRadioModule } from './components/modules/WebRadioModule';
+import { WifiTransferModule } from './components/modules/WifiTransferModule';
 import { useSystemStatus } from './hooks/useSystemStatus';
 import { audioCache } from './services/audioCache';
 import { audioEngine } from './services/audioEngine';
@@ -70,6 +83,7 @@ import {
   isSameTrackContent,
 } from './services/trackDedupe';
 import {
+  AccentColorMode,
   AppModuleId,
   BluetoothDevice,
   CalendarEvent,
@@ -80,6 +94,59 @@ import {
   PrismaTuneSettings,
   Track,
 } from './types/prismatune';
+
+const ACCENT_COLOR_PALETTES: Record<Exclude<AccentColorMode, 'cover'>, CoverPalette> = {
+  rose: {
+    primary: 'rgb(244, 63, 94)',
+    secondary: 'rgb(225, 29, 72)',
+    accent: 'rgb(253, 164, 175)',
+    glow: 'rgba(244, 63, 94, 0.52)',
+    deep: 'rgb(34, 8, 16)',
+    primaryRgb: '244, 63, 94',
+    secondaryRgb: '225, 29, 72',
+    accentRgb: '253, 164, 175',
+  },
+  amber: {
+    primary: 'rgb(245, 158, 11)',
+    secondary: 'rgb(217, 119, 6)',
+    accent: 'rgb(253, 224, 71)',
+    glow: 'rgba(245, 158, 11, 0.52)',
+    deep: 'rgb(32, 18, 6)',
+    primaryRgb: '245, 158, 11',
+    secondaryRgb: '217, 119, 6',
+    accentRgb: '253, 224, 71',
+  },
+  cyan: {
+    primary: 'rgb(6, 182, 212)',
+    secondary: 'rgb(14, 165, 233)',
+    accent: 'rgb(165, 243, 252)',
+    glow: 'rgba(6, 182, 212, 0.52)',
+    deep: 'rgb(6, 22, 32)',
+    primaryRgb: '6, 182, 212',
+    secondaryRgb: '14, 165, 233',
+    accentRgb: '165, 243, 252',
+  },
+  emerald: {
+    primary: 'rgb(16, 185, 129)',
+    secondary: 'rgb(5, 150, 105)',
+    accent: 'rgb(167, 243, 208)',
+    glow: 'rgba(16, 185, 129, 0.52)',
+    deep: 'rgb(6, 26, 18)',
+    primaryRgb: '16, 185, 129',
+    secondaryRgb: '5, 150, 105',
+    accentRgb: '167, 243, 208',
+  },
+  violet: {
+    primary: 'rgb(139, 92, 246)',
+    secondary: 'rgb(168, 85, 247)',
+    accent: 'rgb(221, 214, 254)',
+    glow: 'rgba(139, 92, 246, 0.52)',
+    deep: 'rgb(18, 10, 34)',
+    primaryRgb: '139, 92, 246',
+    secondaryRgb: '168, 85, 247',
+    accentRgb: '221, 214, 254',
+  },
+};
 
 export default function App() {
   const [inChristmasSeason, setInChristmasSeason] = useState<boolean>(() => isChristmasSeason());
@@ -118,11 +185,21 @@ export default function App() {
   const [events, setEvents] = useState<CalendarEvent[]>(() => storage.getEvents());
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
 
-  const [activeModule, setActiveModule] = useState<AppModuleId>('library');
+  const [activeModule, setActiveModuleState] = useState<AppModuleId>('home');
+  const [navHistory, setNavHistory] = useState<AppModuleId[]>(['home']);
+  const [navIndex, setNavIndex] = useState(0);
   const [libraryCategory, setLibraryCategory] = useState<LibraryCategoryId | null>(null);
-  const [topSearchOpen, setTopSearchOpen] = useState(false);
   const [topSearchQuery, setTopSearchQuery] = useState('');
-  const [topMenuOpen, setTopMenuOpen] = useState(false);
+  const [auroraPalette, setAuroraPalette] = useState<CoverPalette>(DEFAULT_COVER_PALETTE);
+  const [previewTrack, setPreviewTrack] = useState<Track | null>(null);
+  const [queueOpen, setQueueOpen] = useState(false);
+  const [lyricsOpen, setLyricsOpen] = useState(false);
+  const [ambientOpen, setAmbientOpen] = useState(false);
+  const [editingTrack, setEditingTrack] = useState<Track | null>(null);
+  const [pinModalMode, setPinModalMode] = useState<'unlock' | 'setup' | null>(null);
+  const [appsUnlocked, setAppsUnlocked] = useState(false);
+  const [pendingLauncherNav, setPendingLauncherNav] = useState(false);
+  const [queueIds, setQueueIds] = useState<string[]>([]);
 
   const [activeTrackId, setActiveTrackId] = useState<string | null>(() =>
     storage.getActiveTrackId()
@@ -142,6 +219,67 @@ export default function App() {
     (activeTrackId ? tracks.find((t) => t.id === activeTrackId) : null) || tracks[0] || null;
   const connectedBt = btDevices.find((d) => d.connected) || null;
 
+  // Ordered playback queue respecting manual reorders and newly added tracks
+  const queueTracks: Track[] = React.useMemo(() => {
+    if (queueIds.length === 0) return tracks;
+    const byId = new Map(tracks.map((t) => [t.id, t]));
+    const ordered: Track[] = [];
+    const seen = new Set<string>();
+    for (const id of queueIds) {
+      const found = byId.get(id);
+      if (found && !seen.has(id)) {
+        ordered.push(found);
+        seen.add(id);
+      }
+    }
+    for (const t of tracks) {
+      if (!seen.has(t.id)) {
+        ordered.push(t);
+      }
+    }
+    return ordered;
+  }, [queueIds, tracks]);
+
+  const setActiveModule = useCallback(
+    (next: AppModuleId) => {
+      if (
+        next === 'launcher' &&
+        settings.appsPinEnabled &&
+        settings.appsPinHash &&
+        !appsUnlocked
+      ) {
+        setPendingLauncherNav(true);
+        setPinModalMode('unlock');
+        return;
+      }
+      setActiveModuleState((curr) => {
+        if (curr === next) return curr;
+        setNavHistory((hist) => {
+          const sliced = hist.slice(0, navIndex + 1);
+          sliced.push(next);
+          return sliced.slice(-24);
+        });
+        setNavIndex((idx) => Math.min(23, idx + 1));
+        return next;
+      });
+    },
+    [navIndex, settings.appsPinEnabled, settings.appsPinHash, appsUnlocked]
+  );
+
+  const handleGoBack = useCallback(() => {
+    if (navIndex <= 0) return;
+    const nextIdx = navIndex - 1;
+    setNavIndex(nextIdx);
+    setActiveModuleState(navHistory[nextIdx] || 'home');
+  }, [navHistory, navIndex]);
+
+  const handleGoForward = useCallback(() => {
+    if (navIndex >= navHistory.length - 1) return;
+    const nextIdx = navIndex + 1;
+    setNavIndex(nextIdx);
+    setActiveModuleState(navHistory[nextIdx] || 'home');
+  }, [navHistory, navIndex]);
+
   const prevModuleRef = useRef<AppModuleId>(activeModule);
   useEffect(() => {
     if (
@@ -154,10 +292,55 @@ export default function App() {
     prevModuleRef.current = activeModule;
   }, [activeModule]);
 
+  // Synchronize aurora background color palette with current Cover Flow track or active module
+  const colorTargetTrack = activeModule === 'home' ? previewTrack || activeTrack : activeTrack;
+  useEffect(() => {
+    let cancelled = false;
+
+    // On Apps launcher, let AppLauncherGrid drive live palette updates as cards slide
+    if (activeModule === 'launcher') return;
+
+    // On dedicated utility/streaming modules, tint aurora with that app's signature palette
+    if (
+      activeModule !== 'home' &&
+      activeModule !== 'music' &&
+      activeModule !== 'library' &&
+      activeModule !== 'clickwheel'
+    ) {
+      const modPalette = APP_COLOR_PALETTES[activeModule];
+      if (modPalette) {
+        setAuroraPalette(modPalette);
+        return;
+      }
+    }
+
+    if (!colorTargetTrack) {
+      setAuroraPalette(DEFAULT_COVER_PALETTE);
+      return;
+    }
+
+    const coverUrl = getResolvedTrackCover(colorTargetTrack);
+    const cached = getCachedPalette(coverUrl);
+    if (cached) {
+      setAuroraPalette(cached);
+      return;
+    }
+
+    void extractCoverPalette(coverUrl, colorTargetTrack.id).then((pal) => {
+      if (!cancelled) {
+        setAuroraPalette(pal);
+      }
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [activeModule, colorTargetTrack]);
+
   const returnHome = useCallback(() => {
-    setActiveModule('library');
+    setActiveModule('home');
     setLibraryCategory(null);
-  }, []);
+  }, [setActiveModule]);
 
   const showVolumeToast = useCallback(() => {
     setVolumeHudVisible(true);
@@ -267,6 +450,7 @@ export default function App() {
         if (safePatch.volume !== undefined) audioEngine.setVolume(safePatch.volume);
         if (safePatch.muted !== undefined) audioEngine.setMuted(safePatch.muted);
         if (safePatch.eq !== undefined) audioEngine.applyEQConfig(safePatch.eq);
+        if (safePatch.crossfadeSec !== undefined) audioEngine.setCrossfadeSec(safePatch.crossfadeSec);
         return next;
       });
     },
@@ -303,6 +487,10 @@ export default function App() {
 
   const effectiveChristmasMode = inChristmasSeason && settings.christmasMode;
   const effectiveProgressBarTip = getSeasonSafeTipStyle(settings.progressBarTip, inChristmasSeason);
+  const effectivePalette: CoverPalette =
+    !effectiveChristmasMode && settings.accentColor !== 'cover'
+      ? ACCENT_COLOR_PALETTES[settings.accentColor] || auroraPalette
+      : auroraPalette;
 
   const handleInternalVolumeStep = useCallback(
     (delta: number) => {
@@ -319,7 +507,7 @@ export default function App() {
     [showVolumeToast]
   );
 
-  const { timeStr, isOnline, batteryLevel, isCharging, isFullscreen, toggleFullscreen } =
+  const { timeStr, dateStr, isOnline, batteryLevel, isCharging, isFullscreen, toggleFullscreen } =
     useSystemStatus(
       activeModule,
       returnHome,
@@ -374,6 +562,7 @@ export default function App() {
     audioEngine.setVolume(settings.volume);
     audioEngine.setMuted(settings.muted);
     audioEngine.applyEQConfig(settings.eq);
+    audioEngine.setCrossfadeSec(settings.crossfadeSec ?? 0);
     audioEngine.loadTrack(initialTrack, false);
 
     mediaDB
@@ -521,36 +710,38 @@ export default function App() {
   }, [activeTrack]);
 
   const handleNextTrack = useCallback(() => {
-    if (tracks.length === 0) return;
+    const list = queueTracks.length > 0 ? queueTracks : tracks;
+    if (list.length === 0) return;
     if (!activeTrack) {
-      handleSelectTrack(tracks[0], true);
+      handleSelectTrack(list[0], true);
       return;
     }
-    if (settings.shuffle && tracks.length > 1) {
-      const candidates = tracks.filter((t) => t.id !== activeTrack.id);
+    if (settings.shuffle && list.length > 1) {
+      const candidates = list.filter((t) => t.id !== activeTrack.id);
       const next = candidates[Math.floor(Math.random() * candidates.length)];
       handleSelectTrack(next, true);
       return;
     }
-    const idx = tracks.findIndex((t) => t.id === activeTrack.id);
-    const nextIdx = idx >= 0 ? (idx + 1) % tracks.length : 0;
-    handleSelectTrack(tracks[nextIdx], true);
-  }, [tracks, settings.shuffle, activeTrack, handleSelectTrack]);
+    const idx = list.findIndex((t) => t.id === activeTrack.id);
+    const nextIdx = idx >= 0 ? (idx + 1) % list.length : 0;
+    handleSelectTrack(list[nextIdx], true);
+  }, [queueTracks, tracks, settings.shuffle, activeTrack, handleSelectTrack]);
 
   const handlePrevTrack = useCallback(() => {
-    if (tracks.length === 0) return;
+    const list = queueTracks.length > 0 ? queueTracks : tracks;
+    if (list.length === 0) return;
     if (!activeTrack) {
-      handleSelectTrack(tracks[0], true);
+      handleSelectTrack(list[0], true);
       return;
     }
-    if (tracks.length === 1) {
-      handleSelectTrack(tracks[0], true);
+    if (list.length === 1) {
+      handleSelectTrack(list[0], true);
       return;
     }
-    const idx = tracks.findIndex((t) => t.id === activeTrack.id);
-    const prevIdx = idx >= 0 ? (idx - 1 + tracks.length) % tracks.length : 0;
-    handleSelectTrack(tracks[prevIdx], true);
-  }, [tracks, activeTrack, handleSelectTrack]);
+    const idx = list.findIndex((t) => t.id === activeTrack.id);
+    const prevIdx = idx >= 0 ? (idx - 1 + list.length) % list.length : 0;
+    handleSelectTrack(list[prevIdx], true);
+  }, [queueTracks, tracks, activeTrack, handleSelectTrack]);
 
   useEffect(() => {
     if (typeof navigator === 'undefined' || !('mediaSession' in navigator)) return;
@@ -728,6 +919,76 @@ export default function App() {
     });
   };
 
+  const handleUpdateTrack = useCallback((updated: Track) => {
+    setTracks((prev) => {
+      const next = prev.map((t) => (t.id === updated.id ? updated : t));
+      tracksRef.current = next;
+      storage.saveTracks(next);
+      return next;
+    });
+    setEditingTrack(null);
+  }, []);
+
+  const handleMoveQueueTrack = useCallback(
+    (fromIdx: number, toIdx: number) => {
+      if (toIdx < 0 || toIdx >= queueTracks.length || fromIdx === toIdx) return;
+      const ids = queueTracks.map((t) => t.id);
+      const [moved] = ids.splice(fromIdx, 1);
+      ids.splice(toIdx, 0, moved);
+      setQueueIds(ids);
+    },
+    [queueTracks]
+  );
+
+  const handleRemoveQueueTrack = useCallback(
+    (trackId: string) => {
+      const base = queueIds.length > 0 ? queueIds : queueTracks.map((t) => t.id);
+      setQueueIds(base.filter((id) => id !== trackId));
+    },
+    [queueIds, queueTracks]
+  );
+
+  const handleClearQueue = useCallback(() => {
+    setQueueIds(activeTrack ? [activeTrack.id] : []);
+  }, [activeTrack]);
+
+  const handleSaveQueueAsPlaylist = useCallback(
+    (name: string) => {
+      const trimmed = name.trim();
+      if (!trimmed || queueTracks.length === 0) return;
+      const nextPlaylist: Playlist = {
+        id: `pl-${Date.now()}`,
+        name: trimmed,
+        trackIds: queueTracks.map((t) => t.id),
+        createdAt: Date.now(),
+      };
+      setPlaylists((prev) => {
+        const next = [nextPlaylist, ...prev];
+        storage.savePlaylists(next);
+        return next;
+      });
+    },
+    [queueTracks]
+  );
+
+  const handleBackupRestored = useCallback(() => {
+    const restoredSettings = storage.getSettings();
+    const inSeasonNow = isChristmasSeason();
+    const safeSettings: PrismaTuneSettings = {
+      ...restoredSettings,
+      christmasMode: inSeasonNow ? restoredSettings.christmasMode : false,
+      progressBarTip: getSeasonSafeTipStyle(restoredSettings.progressBarTip, inSeasonNow),
+    };
+    setSettings(safeSettings);
+    audioEngine.setVolume(safeSettings.volume);
+    audioEngine.setMuted(safeSettings.muted);
+    audioEngine.applyEQConfig(safeSettings.eq);
+    audioEngine.setCrossfadeSec(safeSettings.crossfadeSec ?? 0);
+    setPlaylists(storage.getPlaylists());
+    setEvents(storage.getEvents());
+    setCustomApps(storage.getCustomApps());
+  }, []);
+
   const handleMenuWheel = () => {
     if (activeModule === 'home') {
       setActiveModule('library');
@@ -746,50 +1007,17 @@ export default function App() {
     }
   };
 
-  const handleSelectDockTab = (tab: FloatingDockTabId) => {
-    setTopMenuOpen(false);
-    switch (tab) {
-      case 'lists':
-        setActiveModule('library');
-        setLibraryCategory('playlists');
-        break;
-      case 'library':
+  const handleTopSearchChange = useCallback(
+    (q: string) => {
+      setTopSearchQuery(q);
+      // Stay inside Apps launcher or Home Cover Flow or Library so filtering feels instant!
+      if (q.trim() && activeModule !== 'launcher' && activeModule !== 'home' && activeModule !== 'library') {
         setActiveModule('library');
         setLibraryCategory(null);
-        break;
-      case 'connect':
-        setActiveModule('connect');
-        break;
-      case 'files':
-        setActiveModule('music');
-        break;
-      case 'settings':
-        setActiveModule('settings');
-        break;
-    }
-  };
-
-  const activeDockTab: FloatingDockTabId =
-    activeModule === 'library' && libraryCategory === 'playlists'
-      ? 'lists'
-      : activeModule === 'connect' ||
-        activeModule === 'radio' ||
-        activeModule === 'bluetooth' ||
-        activeModule === 'spotify' ||
-        activeModule === 'soundcloud'
-      ? 'connect'
-      : activeModule === 'music'
-      ? 'files'
-      : activeModule === 'settings'
-      ? 'settings'
-      : 'library';
-
-  const topSegmentedActive: 'library' | 'music' | 'apps' =
-    activeModule === 'launcher'
-      ? 'apps'
-      : activeModule === 'home' || activeModule === 'music' || activeModule === 'eq3d'
-      ? 'music'
-      : 'library';
+      }
+    },
+    [activeModule, setActiveModule]
+  );
 
   const renderRightOrMobileModule = (target: AppModuleId) => {
     switch (target) {
@@ -805,7 +1033,7 @@ export default function App() {
             isPlaying={playback.isPlaying}
             currentTime={playback.currentTime}
             selectedCategory={libraryCategory}
-            globalQuery={topSearchOpen ? topSearchQuery : ''}
+            globalQuery={topSearchQuery}
             onSelectCategory={setLibraryCategory}
             onSelectTrack={(t, seekSec) => handleSelectTrack(t, true, seekSec)}
             onTogglePlay={handleTogglePlay}
@@ -822,6 +1050,7 @@ export default function App() {
               const pick = list[Math.floor(Math.random() * list.length)];
               handleSelectTrack(pick, true);
             }}
+            onEditTrack={(track) => setEditingTrack(track)}
           />
         );
       case 'connect':
@@ -855,6 +1084,7 @@ export default function App() {
             liquidGlass={settings.liquidGlass}
             christmasMode={effectiveChristmasMode}
             christmasSeasonActive={inChristmasSeason}
+            iconStyle={settings.iconStyle}
             trackCount={tracks.length}
             galleryCount={galleryItems.length}
             eventCount={events.length}
@@ -862,6 +1092,7 @@ export default function App() {
             connectedBt={connectedBt}
             launcherLock={settings.launcherLock}
             customApps={customApps}
+            externalQuery={topSearchQuery}
             onAddCustomApp={handleAddCustomApp}
             onRemoveCustomApp={handleRemoveCustomApp}
             onSelectApp={(id) => {
@@ -871,6 +1102,7 @@ export default function App() {
               setActiveModule(id);
             }}
             onToggleChristmas={toggleChristmasMode}
+            onPreviewPaletteChange={setAuroraPalette}
           />
         );
       case 'music':
@@ -931,23 +1163,13 @@ export default function App() {
         );
       case 'eq3d':
         return (
-          <div className="flex flex-1 flex-col gap-3 px-4 py-3">
-            <div>
-              <h2 className="font-display text-xl font-semibold text-white">
-                Estudio Ecualizador 3D
-              </h2>
-              <p className="text-xs text-slate-400">
-                Ajusta las 5 bandas, ganancia y sonido espacial 3D en tiempo real
-              </p>
-            </div>
-            <Equalizer3D
-              liquidGlass={settings.liquidGlass}
-              christmasMode={effectiveChristmasMode}
-              eq={settings.eq}
-              isPlaying={playback.isPlaying}
-              onChangeEq={(eq) => updateSettings({ eq })}
-            />
-          </div>
+          <ProEqualizerStudio
+            liquidGlass={settings.liquidGlass}
+            christmasMode={effectiveChristmasMode}
+            eq={settings.eq}
+            isPlaying={playback.isPlaying}
+            onChangeEq={(eq) => updateSettings({ eq })}
+          />
         );
       case 'spotify':
       case 'soundcloud':
@@ -1038,6 +1260,101 @@ export default function App() {
         );
       case 'compass':
         return <CompassTorchModule liquidGlass={settings.liquidGlass} />;
+      case 'video':
+        return (
+          <LocalVideoModule
+            liquidGlass={settings.liquidGlass}
+            internalVolume={settings.volume}
+            internalMuted={settings.muted}
+            onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
+            onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
+          />
+        );
+      case 'carmode':
+        return (
+          <CarModeModule
+            track={activeTrack}
+            isPlaying={playback.isPlaying}
+            timeStr={timeStr}
+            batteryLevel={batteryLevel}
+            isCharging={isCharging}
+            internalVolume={settings.volume}
+            onTogglePlay={handleTogglePlay}
+            onPrev={handlePrevTrack}
+            onNext={handleNextTrack}
+            onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
+            onExit={() => setActiveModule('home')}
+          />
+        );
+      case 'cutter':
+        return (
+          <AudioCutterModule
+            liquidGlass={settings.liquidGlass}
+            tracks={tracks}
+            activeTrack={activeTrack}
+          />
+        );
+      case 'wifi':
+        return (
+          <WifiTransferModule
+            liquidGlass={settings.liquidGlass}
+            onImportTracks={(newTracks, folderName) => {
+              const folder: MusicFolder = {
+                id: `wifi-${Date.now()}`,
+                name: folderName || 'Transferencia Wi-Fi',
+                pathLabel: 'Wi-Fi Local',
+                trackCount: newTracks.length,
+                addedAt: Date.now(),
+              };
+              handleMergeSyncedTracks(newTracks, [folder], false);
+            }}
+          />
+        );
+      case 'diagnostics':
+        return (
+          <DiagnosticsModule
+            liquidGlass={settings.liquidGlass}
+            tracks={tracks}
+            isOnline={isOnline}
+            batteryLevel={batteryLevel}
+            isCharging={isCharging}
+            onBackupRestored={handleBackupRestored}
+          />
+        );
+      case 'studio':
+        return (
+          <MusicStudioModule
+            liquidGlass={settings.liquidGlass}
+            internalVolume={settings.muted ? 0 : Math.min(1, settings.volume)}
+            onNavigate={setActiveModule}
+          />
+        );
+      case 'discover':
+        return (
+          <DiscoverModule
+            liquidGlass={settings.liquidGlass}
+            activeTrack={activeTrack}
+            onNavigate={setActiveModule}
+          />
+        );
+      case 'podcasts':
+        return (
+          <PodcastsModule
+            liquidGlass={settings.liquidGlass}
+            internalVolume={settings.muted ? 0 : Math.min(1, settings.volume)}
+            internalMuted={settings.muted}
+            onPauseMainAudio={() => audioEngine.pause()}
+          />
+        );
+      case 'stats':
+        return (
+          <StatsSocialModule
+            liquidGlass={settings.liquidGlass}
+            tracks={tracks}
+            playlists={playlists}
+            activeTrack={activeTrack}
+          />
+        );
       case 'settings':
         return (
           <SettingsModule
@@ -1058,6 +1375,11 @@ export default function App() {
             onToggleFullscreen={() => toggleFullscreen()}
             onNavigate={setActiveModule}
             onClearLocalMedia={handleClearLocalMedia}
+            onOpenPinSetup={() => setPinModalMode('setup')}
+            onDisablePin={() => {
+              updateSettings({ appsPinEnabled: false, appsPinHash: '' });
+              setAppsUnlocked(false);
+            }}
           />
         );
       default:
@@ -1068,26 +1390,43 @@ export default function App() {
   const volPercent = settings.muted ? 0 : Math.round(settings.volume * 100);
   const isStandaloneSubApp =
     activeModule !== 'home' &&
-    activeModule !== 'library' &&
-    activeModule !== 'connect' &&
     activeModule !== 'launcher' &&
-    activeModule !== 'music' &&
-    activeModule !== 'settings';
+    activeModule !== 'clickwheel';
+
+  const isCarMode = activeModule === 'carmode';
+  const rootStyle = {
+    '--aurora-primary-rgb': effectivePalette.primaryRgb,
+    '--aurora-secondary-rgb': effectivePalette.secondaryRgb,
+    '--aurora-accent-rgb': effectivePalette.accentRgb,
+  } as React.CSSProperties;
 
   return (
     <div
+      style={rootStyle}
       className={`relative flex min-h-dvh w-full flex-col overflow-hidden text-slate-100 ${
-        effectiveChristmasMode ? 'christmas-theme-active bg-transparent' : 'ios-oled-bg'
+        effectiveChristmasMode ? 'christmas-theme-active bg-transparent' : 'bg-[#08060a]'
+      } ${settings.powerSaver ? 'power-saver-mode' : ''} ${
+        settings.themeMode === 'light'
+          ? 'theme-light-glass'
+          : settings.themeMode === 'walkman'
+          ? 'theme-walkman-mode'
+          : settings.themeMode === 'futuristic'
+          ? 'theme-futuristic-mode'
+          : ''
+      } ${settings.largeText ? 'large-text-mode' : ''} ${
+        settings.highContrast ? 'high-contrast-mode' : ''
       }`}
     >
       <AudioWaveBackground
         liquidGlass={settings.liquidGlass}
         christmasMode={effectiveChristmasMode}
         isPlaying={playback.isPlaying}
+        palette={effectivePalette}
+        powerSaver={settings.powerSaver}
       />
 
-      {/* Christmas Mode Scenery */}
-      {effectiveChristmasMode && (
+      {/* Christmas Mode Scenery (only Dec 1 – Dec 25 inclusive) */}
+      {effectiveChristmasMode && !isCarMode && (
         <div className="anim-backdrop-enter pointer-events-none fixed inset-0 z-0">
           <ChristmasVillageScene />
           <ChristmasGarlandLights />
@@ -1095,37 +1434,46 @@ export default function App() {
         </div>
       )}
 
-      {/* Top System Status Bar */}
-      <StatusBar
-        timeStr={timeStr}
-        isOnline={isOnline}
-        batteryLevel={batteryLevel}
-        isCharging={isCharging}
-        connectedBt={connectedBt}
-        activeModule={activeModule}
-        liquidGlass={settings.liquidGlass}
-        christmasMode={effectiveChristmasMode}
-        christmasSeasonActive={inChristmasSeason}
-        isFullscreen={isFullscreen}
-        internalVolume={settings.volume}
-        internalMuted={settings.muted}
-        onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
-        onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
-        onToggleChristmas={toggleChristmasMode}
-        onGoHome={() => {
-          setActiveModule('library');
-          setLibraryCategory(null);
-        }}
-        onOpenBluetooth={() => setActiveModule('bluetooth')}
-        onToggleFullscreen={() => toggleFullscreen()}
-      />
+      {/* Floating Liquid Glass Top Capsule Bar */}
+      {!isCarMode && (
+        <FloatingTopBar
+          activeModule={activeModule}
+          liquidGlass={settings.liquidGlass}
+          christmasMode={effectiveChristmasMode}
+          christmasSeasonActive={inChristmasSeason}
+          isOnline={isOnline}
+          batteryLevel={batteryLevel}
+          isCharging={isCharging}
+          connectedBt={connectedBt}
+          isFullscreen={isFullscreen}
+          internalVolume={settings.volume}
+          internalMuted={settings.muted}
+          searchQuery={topSearchQuery}
+          canGoBack={navIndex > 0}
+          canGoForward={navIndex < navHistory.length - 1}
+          onGoBack={handleGoBack}
+          onGoForward={handleGoForward}
+          onSearchChange={handleTopSearchChange}
+          onNavigate={(mod) => {
+            if (mod === 'library') setLibraryCategory(null);
+            setActiveModule(mod);
+          }}
+          onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
+          onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
+          onToggleChristmas={toggleChristmasMode}
+          onToggleLiquidGlass={() => updateSettings({ liquidGlass: !settings.liquidGlass })}
+          onToggleFullscreen={() => void toggleFullscreen()}
+          onOpenAmbientClock={() => setAmbientOpen(true)}
+          onOpenQueue={() => setQueueOpen(true)}
+        />
+      )}
 
       {/* Christmas Season Locked Floating Notice */}
       {christmasNotice && (
         <div
           role="alert"
           aria-live="assertive"
-          className="anim-popover-enter fixed top-14 left-1/2 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-2.5 rounded-2xl border border-amber-300/40 bg-[#1a1410]/92 px-3.5 py-3 text-xs text-amber-100 shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
+          className="anim-popover-enter fixed top-20 left-1/2 z-[60] flex w-[min(92vw,420px)] -translate-x-1/2 items-start gap-2.5 rounded-2xl border border-amber-300/40 bg-[#1a1410]/92 px-3.5 py-3 text-xs text-amber-100 shadow-[0_14px_38px_rgba(0,0,0,0.65)] backdrop-blur-2xl"
         >
           <Lock className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
           <p className="min-w-0 flex-1 leading-snug">{christmasNotice}</p>
@@ -1145,23 +1493,23 @@ export default function App() {
         <div
           role="status"
           aria-live="polite"
-          className={`anim-popover-enter fixed top-12 left-1/2 z-50 flex w-64 -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-2.5 shadow-xl ${
-            settings.liquidGlass ? 'glass-surface' : 'flat-surface'
+          className={`anim-popover-enter fixed top-20 left-1/2 z-50 flex w-64 -translate-x-1/2 items-center gap-3 rounded-2xl px-4 py-2.5 shadow-xl ${
+            settings.liquidGlass ? 'liquid-glass-bottom-dock' : 'flat-surface'
           }`}
         >
           {settings.muted || settings.volume === 0 ? (
-            <VolumeX className="h-4 w-4 shrink-0 text-rose-400" />
+            <VolumeX className="h-4 w-4 shrink-0 text-rose-300" />
           ) : (
-            <Volume2 className="h-4 w-4 shrink-0 text-[#ff2d55]" />
+            <Volume2 className="h-4 w-4 shrink-0 text-white" />
           )}
           <div className="flex-1">
-            <div className="flex items-center justify-between text-[11px] text-slate-200">
+            <div className="flex items-center justify-between text-[11px] text-white/90">
               <span>Vol. interno PrismaTune</span>
               <span className="font-mono-tabular font-semibold">{volPercent}%</span>
             </div>
-            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
+            <div className="mt-1 h-1.5 w-full overflow-hidden rounded-full bg-white/18">
               <div
-                className="h-full rounded-full bg-[#ff2d55] transition-[width] duration-150 ease-out"
+                className="h-full rounded-full bg-white transition-[width] duration-150 ease-out"
                 style={{ width: `${Math.min(100, (volPercent / 125) * 100)}%` }}
               />
             </div>
@@ -1171,467 +1519,342 @@ export default function App() {
 
       {/* Offline Banner */}
       {!isOnline && (
-        <div className="anim-popover-enter relative z-20 flex items-center justify-center gap-2 border-b border-amber-500/30 bg-amber-500/15 px-4 py-1 text-xs font-medium text-amber-200">
+        <div className="anim-popover-enter fixed top-[68px] left-1/2 z-30 flex -translate-x-1/2 items-center gap-2 rounded-full border border-amber-400/35 bg-amber-950/65 px-4 py-1 text-[11px] font-medium text-amber-200 backdrop-blur-xl">
           <WifiOff className="h-3.5 w-3.5" />
-          <span>Modo sin conexión · Música local y utilidades disponibles</span>
+          <span>Sin conexión · Música local y utilidades activas</span>
         </div>
       )}
 
-      {/* Main Responsive Shell */}
+      {/* Main Dynamic Canvas */}
       <main
-        className={`relative z-10 mx-auto flex w-full max-w-7xl flex-1 flex-col lg:flex-row lg:gap-5 lg:p-4 ${
-          effectiveChristmasMode ? 'pt-5 lg:pt-7' : ''
+        className={`relative z-10 flex w-full flex-1 flex-col pt-16 sm:pt-20 ${
+          effectiveChristmasMode ? 'pt-18 sm:pt-22' : ''
         }`}
       >
-        {/* LEFT COLUMN: 4K Console + Click Wheel (Desktop always visible; Mobile when in 'home' Now Playing) */}
-        <section
-          aria-label="Consola principal PrismaTune"
-          className={`relative flex flex-col justify-between ${
-            activeModule === 'home' ? 'flex flex-1 pb-36 lg:pb-2' : 'hidden lg:flex'
-          } lg:w-[400px] lg:shrink-0 lg:overflow-hidden lg:rounded-[34px] lg:p-2 ${
-            settings.liquidGlass ? 'lg:glass-surface' : 'lg:flat-surface'
-          } ${
-            effectiveChristmasMode
-              ? 'christmas-shell-frost bg-[#071525]/45 backdrop-blur-xl lg:bg-transparent'
-              : ''
-          }`}
-        >
-          {effectiveChristmasMode && <SnowCap />}
-          {activeModule === 'home' && (
-            <div className="flex items-center justify-between px-4 pt-2 lg:hidden">
+        {/* Audio Error Toast (non-intrusive floating pill) */}
+        {playback.error && activeModule !== 'music' && (
+          <div
+            role="alert"
+            className="anim-popover-enter mx-auto mt-2 mb-1 flex w-[min(94vw,640px)] items-center justify-between gap-2 rounded-2xl border border-amber-400/40 bg-amber-950/55 px-3.5 py-2.5 text-xs text-amber-100 backdrop-blur-xl"
+          >
+            <span className="min-w-0 flex-1 leading-snug">{playback.error}</span>
+            <div className="flex shrink-0 items-center gap-1.5">
               <button
                 type="button"
-                onClick={() => setActiveModule('library')}
-                className="press-spring ios-glass-pill flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-white"
+                onClick={() => setActiveModule('music')}
+                className="press-spring rounded-full bg-white/20 px-3 py-1 font-semibold text-white hover:bg-white/30"
               >
-                <ArrowLeft className="h-3.5 w-3.5 text-[#ff2d55]" />
-                <span>Biblioteca</span>
+                Archivos
               </button>
               <button
                 type="button"
-                onClick={() => setActiveModule('launcher')}
-                className="press-spring ios-glass-pill flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold text-slate-200"
+                onClick={() => audioEngine.clearError()}
+                aria-label="Cerrar aviso de audio"
+                className="press-spring rounded-full p-1 text-amber-200 hover:bg-white/10"
               >
-                <Grid className="h-3.5 w-3.5 text-[#ff2d55]" />
-                <span>Apps</span>
+                <X className="h-4 w-4" />
               </button>
             </div>
-          )}
+          </div>
+        )}
 
-          <HomePlayerScreen
-            liquidGlass={settings.liquidGlass}
-            christmasMode={effectiveChristmasMode}
-            track={activeTrack}
-            isPlaying={playback.isPlaying}
-            isAudioLoading={playback.isLoading}
-            audioError={playback.error}
-            canSkip={tracks.length > 1}
-            currentTime={playback.currentTime}
-            duration={playback.duration}
-            internalVolume={settings.volume}
-            internalMuted={settings.muted}
-            connectedBt={connectedBt}
-            progressBarAnimated={settings.progressBarAnimated}
-            progressBarStyle={settings.progressBarStyle}
-            progressBarTip={effectiveProgressBarTip}
-            christmasSeasonActive={inChristmasSeason}
-            onChristmasLockedAttempt={showChristmasLockedNotice}
-            onToggleProgressBarAnimated={(progressBarAnimated) =>
-              updateSettings({ progressBarAnimated })
-            }
-            onChangeProgressBarStyle={(progressBarStyle) => updateSettings({ progressBarStyle })}
-            onChangeProgressBarTip={(progressBarTip) => updateSettings({ progressBarTip })}
-            onSeek={(sec) => audioEngine.seek(sec)}
-            onTogglePlay={handleTogglePlay}
-            onNextTrack={handleNextTrack}
-            onClearAudioError={() => audioEngine.clearError()}
-            onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
-            onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
-            onNavigate={setActiveModule}
-          />
-
-          <div className="flex flex-col items-center justify-center pt-1 pb-4 lg:pb-3">
-            <CrimsonClickWheel
+        <div
+          key={`${activeModule}-${activeModule === 'library' ? libraryCategory || 'root' : 'view'}`}
+          className="anim-module-enter flex flex-1 flex-col"
+        >
+          {activeModule === 'home' ? (
+            /* MAIN COVER FLOW / BLACK HOLE MUSIC STAGE */
+            <CoverFlowStage
+              tracks={tracks}
+              activeTrack={activeTrack}
+              isPlaying={playback.isPlaying}
+              isAudioLoading={playback.isLoading}
               liquidGlass={settings.liquidGlass}
               christmasMode={effectiveChristmasMode}
-              isPlaying={playback.isPlaying}
-              volume={settings.volume}
-              muted={settings.muted}
-              onMenu={handleMenuWheel}
-              onPrev={handlePrevTrack}
-              onNext={handleNextTrack}
-              onPlayPause={handleTogglePlay}
-              onCenterClick={handleCenterWheel}
-              onVolumeChange={(v) => updateSettings({ volume: v, muted: v === 0 })}
-              onWheelTick={() => audioEngine.playWheelTick(settings.wheelSounds)}
+              timeStr={timeStr}
+              dateStr={dateStr}
+              searchQuery={topSearchQuery}
+              hapticsEnabled={settings.hapticsEnabled}
+              onSelectTrack={(t, autoPlay = true) => handleSelectTrack(t, autoPlay)}
+              onPreviewTrack={setPreviewTrack}
+              onTogglePlay={handleTogglePlay}
+              onNavigate={(mod) => {
+                if (mod === 'library') setLibraryCategory(null);
+                setActiveModule(mod);
+              }}
+              onOpenQueue={() => setQueueOpen(true)}
+              onOpenEqQuick={() => setActiveModule('eq3d')}
+              onOpenAmbientClock={() => setAmbientOpen(true)}
             />
-          </div>
-        </section>
-
-        {/* RIGHT / APPLE MUSIC LIQUID GLASS VIEWPORT */}
-        <section
-          aria-label="Espacio principal PrismaTune"
-          className={`relative flex-1 flex-col overflow-hidden ${
-            activeModule !== 'home' ? 'flex' : 'hidden lg:flex'
-          } lg:rounded-[34px] ${
-            effectiveChristmasMode
-              ? settings.liquidGlass
-                ? 'christmas-shell-frost bg-[#071525]/52 backdrop-blur-xl lg:border lg:border-sky-200/35'
-                : 'christmas-shell-frost bg-[#0a1a28]/82 lg:border lg:border-sky-300/30'
-              : settings.liquidGlass
-              ? 'bg-black/75 lg:border lg:border-white/15 lg:backdrop-blur-2xl'
-              : 'bg-[#0b0d12] lg:border lg:border-slate-800'
-          }`}
-        >
-          {effectiveChristmasMode && <SnowCap className="opacity-95" />}
-
-          {/* APPLE MUSIC TOP HEADER: Search Pill | Biblioteca / Música / Apps Segmented Pill | Menu (•••) */}
-          <div className="relative z-20 flex shrink-0 flex-col gap-2 px-4 pt-2.5 pb-2">
-            <div className="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  setTopSearchOpen((v) => !v);
-                  if (topSearchOpen) setTopSearchQuery('');
-                }}
-                aria-label="Buscar en PrismaTune"
-                aria-expanded={topSearchOpen}
-                className={`press-spring flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                  topSearchOpen
-                    ? 'bg-[#ff2d55] text-white shadow-[0_0_18px_rgba(255,45,85,0.5)]'
-                    : settings.liquidGlass
-                    ? 'ios-glass-pill text-white'
-                    : 'border border-slate-700 bg-[#1a1d26] text-white'
-                }`}
-              >
-                <Search className="h-[18px] w-[18px]" />
-              </button>
-
-              {/* Center Segmented Capsule: Biblioteca / Música / Apps */}
+          ) : activeModule === 'launcher' ? (
+            /* HIDDEN 3D COVER FLOW APPLICATIONS SECTION */
+            renderRightOrMobileModule('launcher')
+          ) : activeModule === 'clickwheel' ? (
+            /* CLASSIC PRISMATUNE CLICK WHEEL CONSOLE (Preserved 100%) */
+            <div className="mx-auto flex w-full max-w-[420px] flex-1 flex-col justify-between px-3 pt-1 pb-32 sm:pb-28">
               <div
-                className={`grid flex-1 max-w-[300px] grid-cols-3 items-center rounded-full p-1 ${
-                  settings.liquidGlass
-                    ? 'ios-glass-capsule'
-                    : 'border border-slate-700 bg-[#171a22]'
+                className={`relative overflow-hidden rounded-[34px] p-2 ${
+                  settings.liquidGlass ? 'glass-surface' : 'flat-surface'
+                } ${effectiveChristmasMode ? 'christmas-shell-frost' : ''}`}
+              >
+                {effectiveChristmasMode && <SnowCap />}
+                <div className="mb-1 flex items-center justify-between px-2 pt-1">
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('home')}
+                    className="press-spring flex items-center gap-1.5 rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-white hover:bg-white/22"
+                  >
+                    <ArrowLeft className="h-3.5 w-3.5" />
+                    <span>Cover Flow</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setActiveModule('launcher')}
+                    className="press-spring rounded-full bg-white/12 px-3 py-1 text-xs font-semibold text-white/85 hover:bg-white/22"
+                  >
+                    Apps
+                  </button>
+                </div>
+                <HomePlayerScreen
+                  liquidGlass={settings.liquidGlass}
+                  christmasMode={effectiveChristmasMode}
+                  track={activeTrack}
+                  isPlaying={playback.isPlaying}
+                  isAudioLoading={playback.isLoading}
+                  audioError={playback.error}
+                  canSkip={tracks.length > 1}
+                  currentTime={playback.currentTime}
+                  duration={playback.duration}
+                  internalVolume={settings.volume}
+                  internalMuted={settings.muted}
+                  connectedBt={connectedBt}
+                  progressBarAnimated={settings.progressBarAnimated}
+                  progressBarStyle={settings.progressBarStyle}
+                  progressBarTip={effectiveProgressBarTip}
+                  christmasSeasonActive={inChristmasSeason}
+                  onChristmasLockedAttempt={showChristmasLockedNotice}
+                  onToggleProgressBarAnimated={(progressBarAnimated) =>
+                    updateSettings({ progressBarAnimated })
+                  }
+                  onChangeProgressBarStyle={(progressBarStyle) =>
+                    updateSettings({ progressBarStyle })
+                  }
+                  onChangeProgressBarTip={(progressBarTip) =>
+                    updateSettings({ progressBarTip })
+                  }
+                  onSeek={(sec) => audioEngine.seek(sec)}
+                  onTogglePlay={handleTogglePlay}
+                  onNextTrack={handleNextTrack}
+                  onClearAudioError={() => audioEngine.clearError()}
+                  onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
+                  onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
+                  onNavigate={setActiveModule}
+                />
+                <div className="flex flex-col items-center justify-center pt-1 pb-3">
+                  <CrimsonClickWheel
+                    liquidGlass={settings.liquidGlass}
+                    christmasMode={effectiveChristmasMode}
+                    isPlaying={playback.isPlaying}
+                    volume={settings.volume}
+                    muted={settings.muted}
+                    onMenu={handleMenuWheel}
+                    onPrev={handlePrevTrack}
+                    onNext={handleNextTrack}
+                    onPlayPause={handleTogglePlay}
+                    onCenterClick={handleCenterWheel}
+                    onVolumeChange={(v) => updateSettings({ volume: v, muted: v === 0 })}
+                    onWheelTick={() => audioEngine.playWheelTick(settings.wheelSounds)}
+                  />
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* FLOATING LIQUID GLASS WORKSPACE PANEL FOR ALL INTEGRATED MODULES */
+            <div className="mx-auto flex w-full max-w-[1060px] flex-1 flex-col px-3 pt-1 pb-32 sm:px-5 sm:pb-28">
+              <div
+                className={`relative flex flex-1 flex-col overflow-hidden rounded-[30px] ${
+                  effectiveChristmasMode
+                    ? 'christmas-shell-frost border border-sky-200/35 bg-[#071525]/58 backdrop-blur-2xl'
+                    : settings.liquidGlass
+                    ? 'border border-white/22 bg-black/48 shadow-[0_26px_64px_-16px_rgba(0,0,0,0.7)] backdrop-blur-3xl'
+                    : 'border border-white/12 bg-[#0d1016]/94'
                 }`}
               >
-                <button
-                  type="button"
-                  onClick={() => {
-                    setActiveModule('library');
-                    setLibraryCategory(null);
-                  }}
-                  className={`press-spring min-h-[34px] rounded-full px-2 text-xs font-semibold transition-all ${
-                    topSegmentedActive === 'library'
-                      ? 'ios-glass-segment-active text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Biblioteca
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    // On mobile (<1024px) opens full Now Playing ('home'); on desktop opens LocalMusicModule ('music')
-                    const isDesktop =
-                      typeof window !== 'undefined' && window.innerWidth >= 1024;
-                    setActiveModule(isDesktop ? 'music' : 'home');
-                  }}
-                  className={`press-spring min-h-[34px] rounded-full px-2 text-xs font-semibold transition-all ${
-                    topSegmentedActive === 'music'
-                      ? 'ios-glass-segment-active text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Música
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setActiveModule('launcher')}
-                  className={`press-spring min-h-[34px] rounded-full px-2 text-xs font-semibold transition-all ${
-                    topSegmentedActive === 'apps'
-                      ? 'ios-glass-segment-active text-white'
-                      : 'text-slate-300 hover:text-white'
-                  }`}
-                >
-                  Apps
-                </button>
-              </div>
-
-              {/* Overflow Menu (•••) */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setTopMenuOpen((v) => !v)}
-                  aria-label="Menú rápido PrismaTune"
-                  aria-expanded={topMenuOpen}
-                  className={`press-spring flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-                    topMenuOpen
-                      ? 'bg-[#ff2d55] text-white'
-                      : settings.liquidGlass
-                      ? 'ios-glass-pill text-white'
-                      : 'border border-slate-700 bg-[#1a1d26] text-white'
-                  }`}
-                >
-                  <MoreHorizontal className="h-[18px] w-[18px]" />
-                </button>
-
-                {topMenuOpen && (
-                  <div
-                    className={`anim-popover-enter origin-top-right absolute right-0 top-12 z-50 w-60 rounded-3xl p-2 ${
-                      settings.liquidGlass ? 'ios-glass-capsule' : 'flat-surface'
-                    }`}
-                  >
+                {effectiveChristmasMode && <SnowCap className="opacity-95" />}
+                {isStandaloneSubApp && (
+                  <div className="flex h-11 shrink-0 items-center justify-between border-b border-white/12 bg-white/[0.04] px-4">
                     <button
                       type="button"
-                      onClick={() => {
-                        setTopMenuOpen(false);
-                        setActiveModule('home');
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
+                      onClick={() => setActiveModule('launcher')}
+                      className="press-spring flex items-center gap-1.5 text-xs font-semibold text-white/90 hover:text-white"
                     >
-                      <Home className="h-4 w-4 text-[#ff2d55]" />
-                      <span>Reproductor 3D y Click Wheel</span>
+                      <ArrowLeft className="h-4 w-4" />
+                      <span>Aplicaciones</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => {
-                        setTopMenuOpen(false);
-                        setActiveModule('eq3d');
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
+                      onClick={() => setActiveModule('home')}
+                      className="press-spring text-xs font-medium text-white/70 hover:text-white"
                     >
-                      <Sliders className="h-4 w-4 text-[#ff2d55]" />
-                      <span>Ecualizador 3D</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTopMenuOpen(false);
-                        setActiveModule('music');
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      <FolderPlus className="h-4 w-4 text-[#ff2d55]" />
-                      <span>Cargar carpetas y archivos</span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setTopMenuOpen(false);
-                        setActiveModule('launcher');
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      <Grid className="h-4 w-4 text-[#ff2d55]" />
-                      <span>Todas las Aplicaciones</span>
-                    </button>
-                    <div className="my-1 border-t border-white/10" />
-                    <button
-                      type="button"
-                      aria-disabled={!inChristmasSeason || undefined}
-                      onClick={() => {
-                        toggleChristmasMode();
-                        setTopMenuOpen(false);
-                      }}
-                      className={`press-spring flex min-h-[42px] w-full items-center justify-between rounded-2xl px-3 text-left text-xs font-medium ${
-                        !inChristmasSeason
-                          ? 'cursor-not-allowed text-slate-400 hover:bg-white/5'
-                          : 'text-white hover:bg-white/10'
-                      }`}
-                    >
-                      <span className="flex items-center gap-2.5">
-                        {!inChristmasSeason ? (
-                          <Lock className="h-4 w-4 text-amber-300/85" />
-                        ) : effectiveChristmasMode ? (
-                          <TreePine className="h-4 w-4 text-emerald-300" />
-                        ) : (
-                          <Snowflake className="h-4 w-4 text-sky-300" />
-                        )}
-                        <span>Modo Navideño</span>
-                      </span>
-                      <span
-                        className={`text-[11px] ${
-                          !inChristmasSeason ? 'text-amber-300/85' : 'text-[#ff2d55]'
-                        }`}
-                      >
-                        {!inChristmasSeason ? 'Bloq.' : effectiveChristmasMode ? 'ON' : 'OFF'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        updateSettings({ liquidGlass: !settings.liquidGlass });
-                        setTopMenuOpen(false);
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center justify-between rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      <span className="flex items-center gap-2.5">
-                        <Sparkles className="h-4 w-4 text-sky-300" />
-                        <span>Liquid Glass 4K</span>
-                      </span>
-                      <span className="text-[11px] text-[#ff2d55]">
-                        {settings.liquidGlass ? 'ON' : 'OFF'}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void toggleFullscreen();
-                        setTopMenuOpen(false);
-                      }}
-                      className="press-spring flex min-h-[42px] w-full items-center gap-2.5 rounded-2xl px-3 text-left text-xs font-medium text-white hover:bg-white/10"
-                    >
-                      <Maximize2 className="h-4 w-4 text-slate-300" />
-                      <span>{isFullscreen ? 'Salir pantalla completa' : 'Pantalla completa'}</span>
+                      Volver a Cover Flow
                     </button>
                   </div>
                 )}
-              </div>
-            </div>
-
-            {/* Expandable Instant Search Bar */}
-            {topSearchOpen && (
-              <div
-                className={`anim-popover-enter flex items-center gap-2 rounded-2xl border px-3 py-2 backdrop-blur-xl ${
-                  effectiveChristmasMode
-                    ? 'christmas-shell-frost border-sky-200/35 bg-[#0c2033]/72'
-                    : 'border-white/15 bg-white/[0.08]'
-                }`}
-              >
-                <Search className="h-4 w-4 shrink-0 text-[#ff2d55]" />
-                <input
-                  type="search"
-                  autoFocus
-                  value={topSearchQuery}
-                  onChange={(e) => {
-                    setTopSearchQuery(e.target.value);
-                    if (activeModule !== 'library') {
-                      setActiveModule('library');
-                      setLibraryCategory(null);
-                    }
-                  }}
-                  placeholder="Buscar canciones, artistas, álbumes o secciones..."
-                  className="w-full bg-transparent text-sm text-white placeholder:text-slate-400 focus:outline-none"
-                />
-                {topSearchQuery && (
-                  <button
-                    type="button"
-                    onClick={() => setTopSearchQuery('')}
-                    aria-label="Limpiar búsqueda"
-                    className="text-slate-400 hover:text-white"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-
-          {/* Standalone Utility Sub-app Breadcrumb Bar */}
-          {isStandaloneSubApp && (
-            <div className="anim-tab-enter flex h-10 shrink-0 items-center justify-between border-y border-white/10 bg-white/[0.03] px-4">
-              <button
-                type="button"
-                onClick={() => setActiveModule('launcher')}
-                className="press-spring flex items-center gap-1.5 text-xs font-semibold text-[#ff2d55]"
-              >
-                <ArrowLeft className="h-4 w-4" />
-                <span>Aplicaciones</span>
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  setActiveModule('library');
-                  setLibraryCategory(null);
-                }}
-                className="press-spring text-xs font-medium text-slate-300 hover:text-white"
-              >
-                Ir a Biblioteca
-              </button>
-            </div>
-          )}
-
-          {/* SCROLLABLE MODULE BODY */}
-          <div className="prismatune-scroll flex flex-1 flex-col overflow-y-auto pb-36 lg:pb-2">
-            {playback.error && activeModule !== 'home' && activeModule !== 'music' && (
-              <div
-                role="alert"
-                className="anim-popover-enter mx-4 mt-2 flex items-center justify-between gap-2 rounded-2xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-100"
-              >
-                <span className="min-w-0 flex-1 leading-snug">{playback.error}</span>
-                <div className="flex shrink-0 items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => setActiveModule('music')}
-                    className="press-spring rounded-lg bg-[#ff2d55] px-2.5 py-1 font-semibold text-white"
-                  >
-                    Archivos
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => audioEngine.clearError()}
-                    aria-label="Cerrar aviso de audio"
-                    className="press-spring rounded-lg p-1 text-amber-200 hover:bg-white/10"
-                  >
-                    <X className="h-4 w-4" />
-                  </button>
+                <div className="prismatune-scroll flex flex-1 flex-col overflow-y-auto">
+                  {renderRightOrMobileModule(activeModule)}
                 </div>
               </div>
-            )}
-            <div
-              key={`${activeModule}-${libraryCategory || 'root'}`}
-              className="anim-module-enter flex flex-1 flex-col"
-            >
-              {activeModule === 'home'
-                ? renderRightOrMobileModule('library')
-                : renderRightOrMobileModule(activeModule)}
             </div>
-          </div>
-
-          {/* DESKTOP INTEGRATED FLOATING MINI-PLAYER + 5-TAB DOCK */}
-          <div className="hidden lg:block">
-            <FloatingPlayerDock
-              liquidGlass={settings.liquidGlass}
-              christmasMode={effectiveChristmasMode}
-              activeDockTab={activeDockTab}
-              activeTrack={activeTrack}
-              isPlaying={playback.isPlaying}
-              currentTime={playback.currentTime}
-              duration={playback.duration}
-              onSelectDockTab={handleSelectDockTab}
-              onOpenNowPlaying={() => setActiveModule('music')}
-              onTogglePlay={handleTogglePlay}
-              onPrevTrack={handlePrevTrack}
-              onNextTrack={handleNextTrack}
-              onToggleFavoriteActive={
-                activeTrack ? () => handleToggleFavoriteTrack(activeTrack.id) : undefined
-              }
-            />
-          </div>
-        </section>
+          )}
+        </div>
       </main>
 
-      {/* MOBILE FLOATING MINI-PLAYER + 5-TAB LIQUID GLASS DOCK */}
-      <div className="lg:hidden">
+      {/* FLOATING TRANSLUCENT BOTTOM PILL PLAYER DOCK */}
+      {!isCarMode && (
         <FloatingPlayerDock
           liquidGlass={settings.liquidGlass}
           christmasMode={effectiveChristmasMode}
-          activeDockTab={activeDockTab}
+          christmasSeasonActive={inChristmasSeason}
           activeTrack={activeTrack}
           isPlaying={playback.isPlaying}
           currentTime={playback.currentTime}
           duration={playback.duration}
-          onSelectDockTab={handleSelectDockTab}
-          onOpenNowPlaying={() => setActiveModule('home')}
+          internalVolume={settings.volume}
+          internalMuted={settings.muted}
+          eq={settings.eq}
+          progressBarAnimated={settings.progressBarAnimated}
+          progressBarStyle={settings.progressBarStyle}
+          progressBarTip={effectiveProgressBarTip}
+          sleepTimerRemainingSec={playback.sleepTimer?.remainingSec || 0}
           onTogglePlay={handleTogglePlay}
           onPrevTrack={handlePrevTrack}
           onNextTrack={handleNextTrack}
+          onSeek={(sec) => audioEngine.seek(sec)}
+          onChangeInternalVolume={(v) => updateSettings({ volume: v, muted: v === 0 })}
+          onToggleInternalMute={() => updateSettings({ muted: !settings.muted })}
+          onChangeEq={(eq) => updateSettings({ eq })}
+          onToggleProgressBarAnimated={(progressBarAnimated) =>
+            updateSettings({ progressBarAnimated })
+          }
+          onChangeProgressBarStyle={(progressBarStyle) => updateSettings({ progressBarStyle })}
+          onChangeProgressBarTip={(progressBarTip) => updateSettings({ progressBarTip })}
+          onChristmasLockedAttempt={showChristmasLockedNotice}
+          onOpenNowPlaying={() => setActiveModule('home')}
+          onOpenLibrary={() => {
+            setLibraryCategory(null);
+            setActiveModule('library');
+          }}
+          onOpenFullEq={() => setActiveModule('eq3d')}
           onToggleFavoriteActive={
             activeTrack ? () => handleToggleFavoriteTrack(activeTrack.id) : undefined
           }
+          onOpenQueue={() => setQueueOpen(true)}
+          onOpenLyrics={() => setLyricsOpen(true)}
         />
-      </div>
+      )}
+
+      {/* SMART QUEUE & SLEEP TIMER MODAL */}
+      <SmartQueueSheet
+        open={queueOpen}
+        liquidGlass={settings.liquidGlass}
+        queueTracks={queueTracks}
+        activeTrackId={activeTrack?.id || null}
+        isPlaying={playback.isPlaying}
+        shuffle={settings.shuffle}
+        repeatMode={settings.repeatMode}
+        sleepTimer={playback.sleepTimer}
+        onClose={() => setQueueOpen(false)}
+        onSelectTrack={(t, autoPlay = true) => handleSelectTrack(t, autoPlay)}
+        onMoveTrack={handleMoveQueueTrack}
+        onRemoveTrack={handleRemoveQueueTrack}
+        onClearQueue={handleClearQueue}
+        onSaveAsPlaylist={handleSaveQueueAsPlaylist}
+        onToggleShuffle={() => updateSettings({ shuffle: !settings.shuffle })}
+        onCycleRepeat={() =>
+          updateSettings({
+            repeatMode:
+              settings.repeatMode === 'off'
+                ? 'all'
+                : settings.repeatMode === 'all'
+                ? 'one'
+                : 'off',
+          })
+        }
+        onStartSleepTimer={(minutes) => audioEngine.startSleepTimer(minutes)}
+        onCancelSleepTimer={() => audioEngine.cancelSleepTimer()}
+      />
+
+      {/* SYNCED .LRC LYRICS MODAL */}
+      <LyricsSheet
+        open={lyricsOpen}
+        liquidGlass={settings.liquidGlass}
+        track={activeTrack}
+        currentTime={playback.currentTime}
+        onSeek={(sec) => audioEngine.seek(sec)}
+        onClose={() => setLyricsOpen(false)}
+      />
+
+      {/* FULLSCREEN AMBIENT CLOCK & LIVE SPECTRUM VISUALIZER */}
+      <AmbientVisualizerModal
+        open={ambientOpen}
+        timeStr={timeStr}
+        dateStr={dateStr}
+        track={activeTrack}
+        isPlaying={playback.isPlaying}
+        palette={effectivePalette}
+        batteryLevel={batteryLevel}
+        isCharging={isCharging}
+        initialMode={settings.visualizerMode || 'spectrum'}
+        onChangeMode={(visualizerMode) => updateSettings({ visualizerMode })}
+        onClose={() => setAmbientOpen(false)}
+        onTogglePlay={handleTogglePlay}
+        onPrev={handlePrevTrack}
+        onNext={handleNextTrack}
+      />
+
+      {/* SHA-256 PIN LOCK FOR APPS SECTION */}
+      <PinLockModal
+        open={pinModalMode !== null}
+        mode={pinModalMode || 'unlock'}
+        expectedHash={settings.appsPinHash || ''}
+        title={
+          pinModalMode === 'setup'
+            ? 'Configurar PIN de Aplicaciones'
+            : 'Sección de Aplicaciones Protegida'
+        }
+        subtitle={
+          pinModalMode === 'setup'
+            ? 'Crea un PIN de 4 dígitos para proteger tus apps'
+            : 'Ingresa tu PIN de 4 dígitos para continuar'
+        }
+        onSuccess={(newHash) => {
+          if (pinModalMode === 'setup' && newHash) {
+            updateSettings({ appsPinEnabled: true, appsPinHash: newHash });
+            setAppsUnlocked(true);
+            setPinModalMode(null);
+          } else {
+            setAppsUnlocked(true);
+            setPinModalMode(null);
+            if (pendingLauncherNav) {
+              setPendingLauncherNav(false);
+              setActiveModuleState('launcher');
+            }
+          }
+        }}
+        onCancel={() => {
+          setPinModalMode(null);
+          setPendingLauncherNav(false);
+        }}
+      />
+
+      {/* TRACK TAG & SQUARE COVER EDITOR */}
+      <TagEditorModal
+        open={editingTrack !== null}
+        liquidGlass={settings.liquidGlass}
+        track={editingTrack}
+        onSave={handleUpdateTrack}
+        onClose={() => setEditingTrack(null)}
+      />
     </div>
   );
 }

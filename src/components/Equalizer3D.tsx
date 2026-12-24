@@ -30,7 +30,10 @@ const PRESET_ORDER: Exclude<EQPreset, 'custom'>[] = [
   'pop',
   'jazz',
   'vocal',
+  'classical',
+  'electronic',
   'studio',
+  'christmas',
 ];
 
 export const Equalizer3D: React.FC<Equalizer3DProps> = ({
@@ -474,6 +477,69 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
               </div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Pro Audio DSP Rack: Bass Boost, Reverb & Virtualizer */}
+      <div className={`grid grid-cols-1 gap-3 rounded-2xl p-3.5 sm:grid-cols-3 ${surface}`}>
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-amber-300">Bass Boost (85Hz)</span>
+            <span className="font-mono-tabular font-semibold text-white">
+              +{(eq.bassBoostDb ?? 0).toFixed(1)} dB
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={10}
+            step={0.5}
+            value={eq.bassBoostDb ?? 0}
+            onChange={(e) =>
+              onChangeEq({ ...eq, bassBoostDb: Number(e.target.value) })
+            }
+            className="w-full accent-amber-400"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-fuchsia-300">Reverb Sala</span>
+            <span className="font-mono-tabular font-semibold text-white">
+              {Math.round((eq.reverbMix ?? 0) * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round((eq.reverbMix ?? 0) * 100)}
+            onChange={(e) =>
+              onChangeEq({ ...eq, reverbMix: Number(e.target.value) / 100 })
+            }
+            className="w-full accent-fuchsia-400"
+          />
+        </div>
+
+        <div className="flex flex-col gap-1">
+          <div className="flex items-center justify-between text-[11px]">
+            <span className="font-semibold text-cyan-300">Virtualizador Estéreo</span>
+            <span className="font-mono-tabular font-semibold text-white">
+              {Math.round((eq.virtualizer ?? 0) * 100)}%
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={100}
+            step={1}
+            value={Math.round((eq.virtualizer ?? 0) * 100)}
+            onChange={(e) =>
+              onChangeEq({ ...eq, virtualizer: Number(e.target.value) / 100 })
+            }
+            className="w-full accent-cyan-400"
+          />
         </div>
       </div>
     </div>

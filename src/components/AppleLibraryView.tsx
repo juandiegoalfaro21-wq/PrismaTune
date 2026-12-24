@@ -6,6 +6,7 @@ import {
   ChevronRight,
   Clock,
   Disc3,
+  Edit3,
   Feather,
   Folder,
   Globe,
@@ -68,6 +69,7 @@ interface AppleLibraryViewProps {
   onSavePlaylists: (next: Playlist[]) => void;
   onOpenModule: (module: AppModuleId) => void;
   onShufflePlayTracks: (list: Track[]) => void;
+  onEditTrack?: (track: Track) => void;
 }
 
 function formatDuration(sec: number): string {
@@ -104,6 +106,7 @@ export const AppleLibraryView: React.FC<AppleLibraryViewProps> = ({
   onSavePlaylists,
   onOpenModule,
   onShufflePlayTracks,
+  onEditTrack,
 }) => {
   const [search, setSearch] = useState('');
   const [sortBy, setSortBy] = useState<LibrarySortOption>('recent');
@@ -513,6 +516,20 @@ export const AppleLibraryView: React.FC<AppleLibraryViewProps> = ({
                 >
                   <Bookmark className={`h-4 w-4 ${track.bookmarked ? 'fill-current' : ''}`} />
                 </button>
+                {onEditTrack && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEditTrack(track);
+                    }}
+                    aria-label="Editar información y carátula"
+                    title="Editar título, artista, álbum y carátula"
+                    className="press-spring flex h-9 w-9 items-center justify-center rounded-full text-slate-400 hover:text-white"
+                  >
+                    <Edit3 className="h-3.5 w-3.5" />
+                  </button>
+                )}
                 {playlists.length > 0 && (
                   <button
                     type="button"
@@ -591,6 +608,25 @@ export const AppleLibraryView: React.FC<AppleLibraryViewProps> = ({
             <Snowflake className="h-4 w-4 text-sky-200" />
           </div>
         )}
+        {/* Smart Library Stats Strip */}
+        <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-2">
+            <div className="font-mono-tabular text-sm font-bold text-white">{tracks.length}</div>
+            <div className="text-[10px] text-slate-400">Canciones</div>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-2">
+            <div className="font-mono-tabular text-sm font-bold text-white">
+              {tracks.reduce((acc, t) => acc + (t.playCount || 0), 0)}
+            </div>
+            <div className="text-[10px] text-slate-400">Reproducciones</div>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.04] px-2 py-2">
+            <div className="font-mono-tabular text-sm font-bold text-white">
+              {tracks.filter((t) => !t.coverUrl).length}
+            </div>
+            <div className="text-[10px] text-slate-400">Sin carátula</div>
+          </div>
+        </div>
         {effectiveQuery && (
           <div className="mb-4 flex flex-col gap-2">
             <div className="flex items-center justify-between">

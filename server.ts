@@ -20,6 +20,8 @@ import {
   saveProviderSession,
 } from './server/oauthHelpers.ts';
 import { handleAudioTranscodeRequest } from './server/audioTranscoder.ts';
+import { registerWifiTransferRoutes } from './server/wifiTransfer.ts';
+import { registerAiAndPodcastRoutes } from './server/aiMusic.ts';
 
 const SPOTIFY_AUTHORIZE_URL = 'https://accounts.spotify.com/authorize';
 const SPOTIFY_TOKEN_URL = 'https://accounts.spotify.com/api/token';
@@ -1095,6 +1097,12 @@ app.get('/download/PrismaTune-APK.zip', (_req, res) => {
     }
   });
 });
+
+// ==================== WI-FI LOCAL TRANSFER ====================
+registerWifiTransferRoutes(app);
+
+// ==================== AI MUSIC ASSISTANT & PODCASTS ====================
+registerAiAndPodcastRoutes(app);
 
 // ==================== VITE / STATIC SERVER ====================
 async function startServer() {

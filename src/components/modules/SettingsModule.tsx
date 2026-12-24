@@ -16,11 +16,19 @@ import {
 import { usePWAInstall } from '../../hooks/usePWAInstall';
 import {
   AppModuleId,
+  AppThemeMode,
+  AccentColorMode,
   BluetoothDevice,
   EQConfig,
+  IconStyleMode,
   MusicFolder,
   PrismaTuneSettings,
 } from '../../types/prismatune';
+import {
+  expand5To31Bands,
+  PRO_EQ_PRESETS,
+  SOUND_PROFILES,
+} from '../../services/proAudioPresets';
 import { SnowCap } from '../ChristmasDecorations';
 import { Equalizer3D } from '../Equalizer3D';
 import { ProgressStyleSelector } from '../ProgressStyleSelector';
@@ -40,6 +48,8 @@ interface SettingsModuleProps {
   onToggleFullscreen: () => void;
   onNavigate: (module: AppModuleId) => void;
   onClearLocalMedia: () => Promise<void>;
+  onOpenPinSetup?: () => void;
+  onDisablePin?: () => void;
 }
 
 export const SettingsModule: React.FC<SettingsModuleProps> = ({
@@ -56,6 +66,8 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   onToggleFullscreen,
   onNavigate,
   onClearLocalMedia,
+  onOpenPinSetup,
+  onDisablePin,
 }) => {
   const { isInstallable, isInstalled, install } = usePWAInstall();
   const [storageInfo, setStorageInfo] = useState<{ usedMb: string; quotaMb: string } | null>(null);
@@ -203,6 +215,103 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             />
           </div>
         </div>
+
+        {/* Icon Style & Accent Color Personalization */}
+        <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+          <div className="text-xs font-semibold text-white">Estilo de íconos</div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'liquid', label: 'Liquid Glass' },
+                { id: 'ios27', label: 'iOS 27' },
+                { id: 'christmas3d', label: christmasSeasonActive ? '3D Navideño' : '3D Navideño (1–25 dic)' },
+              ] as Array<{ id: IconStyleMode; label: string }>
+            ).map((opt) => {
+              const locked = opt.id === 'christmas3d' && !christmasSeasonActive;
+              const active = settings.iconStyle === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => {
+                    if (locked) {
+                      onChristmasLockedAttempt?.();
+                      return;
+                    }
+                    onUpdateSettings({ iconStyle: opt.id });
+                  }}
+                  className={`rounded-full px-3 py-1.5 text-[11px] font-semibold transition ${
+                    active
+                      ? 'bg-rose-500 text-white'
+                      : locked
+                      ? 'bg-white/5 text-white/40'
+                      : 'bg-white/10 text-white/80 hover:bg-white/18'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        <div className="flex flex-col gap-2 border-t border-white/10 pt-3">
+          <div className="text-xs font-semibold text-white">Color de acento / Aurora</div>
+          <div className="flex flex-wrap gap-1.5">
+            {(
+              [
+                { id: 'cover', label: 'Auto carátula', dot: 'bg-gradient-to-tr from-amber-400 via-rose-500 to-cyan-400' },
+                { id: 'rose', label: 'Rosa', dot: 'bg-rose-500' },
+                { id: 'amber', label: 'Ámbar', dot: 'bg-amber-400' },
+                { id: 'cyan', label: 'Cian', dot: 'bg-cyan-400' },
+                { id: 'emerald', label: 'Esmeralda', dot: 'bg-emerald-400' },
+                { id: 'violet', label: 'Violeta', dot: 'bg-violet-400' },
+              ] as Array<{ id: AccentColorMode; label: string; dot: string }>
+            ).map((opt) => (
+              <button
+                key={opt.id}
+                type="button"
+                onClick={() => onUpdateSettings({ accentColor: opt.id })}
+                className={`flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[11px] font-semibold ${
+                  settings.accentColor === opt.id
+                    ? 'bg-white/25 text-white ring-1 ring-white/40'
+                    : 'bg-white/8 text-white/75 hover:bg-white/16'
+                }`}
+              >
+                <span className={`h-2.5 w-2.5 rounded-full ${opt.dot}`} />
+                <span>{opt.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-3">
+          <div>
+            <div className="text-sm font-medium text-white">Modo Ahorro / Rendimiento Ligero</div>
+            <div className="text-xs text-slate-400">
+              Reduce desenfoques y pausa partículas si la batería está baja
+            </div>
+          </div>
+          {renderSwitch(
+            settings.powerSaver,
+            () => onUpdateSettings({ powerSaver: !settings.powerSaver }),
+            'Activar modo ahorro'
+          )}
+        </div>
+
+        <div className="flex items-center justify-between gap-3">
+          <div>
+            <div className="text-sm font-medium text-white">Vibración háptica suave</div>
+            <div className="text-xs text-slate-400">
+              Respuesta táctil ligera al cambiar carátulas y botones
+            </div>
+          </div>
+          {renderSwitch(
+            settings.hapticsEnabled,
+            () => onUpdateSettings({ hapticsEnabled: !settings.hapticsEnabled }),
+            'Activar vibración háptica'
+          )}
+        </div>
       </section>
 
       {/* 2. Volumen Interno Independiente y Rueda */}
@@ -281,6 +390,28 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             'Sonidos de rueda táctil'
           )}
         </div>
+        <div className="flex flex-col gap-1.5 border-t border-white/10 pt-3">
+          <div className="flex items-center justify-between text-xs text-slate-300">
+            <div>
+              <span className="font-semibold text-white">Crossfade entre canciones</span>
+              <div className="text-[11px] text-slate-400">
+                Mezcla suave de salida y entrada (0 = desactivado)
+              </div>
+            </div>
+            <span className="font-mono-tabular text-sm font-semibold text-rose-300">
+              {settings.crossfadeSec} s
+            </span>
+          </div>
+          <input
+            type="range"
+            min={0}
+            max={8}
+            step={1}
+            value={settings.crossfadeSec}
+            onChange={(e) => onUpdateSettings({ crossfadeSec: Number(e.target.value) })}
+            className="w-full accent-rose-500"
+          />
+        </div>
       </section>
 
       {/* 3. Ecualizador 3D Completo */}
@@ -330,6 +461,49 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
             () => onUpdateSettings({ wakeLock: !settings.wakeLock }),
             'Mantener pantalla encendida'
           )}
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 pt-3">
+          <div>
+            <div className="text-sm font-medium text-white">
+              Bloqueo por PIN en Aplicaciones
+            </div>
+            <div className="text-xs text-slate-400">
+              {settings.appsPinEnabled
+                ? 'Activo: requiere tu PIN de 4 dígitos para abrir la sección oculta'
+                : 'Opcional: protege la sección de Aplicaciones con PIN (SHA-256)'}
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            {settings.appsPinEnabled && onDisablePin && (
+              <button
+                type="button"
+                onClick={onDisablePin}
+                className="rounded-full bg-rose-500/20 px-3 py-1.5 text-xs font-semibold text-rose-200 hover:bg-rose-500/35"
+              >
+                Desactivar
+              </button>
+            )}
+            {onOpenPinSetup && (
+              <button
+                type="button"
+                onClick={onOpenPinSetup}
+                className="rounded-full bg-white/15 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-white/25"
+              >
+                {settings.appsPinEnabled ? 'Cambiar PIN' : 'Configurar PIN'}
+              </button>
+            )}
+          </div>
+        </div>
+
+        <div className="flex flex-wrap gap-2 pt-1">
+          <button
+            type="button"
+            onClick={() => onNavigate('diagnostics')}
+            className="press-spring flex min-h-[38px] items-center gap-2 rounded-xl bg-teal-500/20 px-3.5 text-xs font-semibold text-teal-200 hover:bg-teal-500/35"
+          >
+            <span>Abrir Diagnóstico y Respaldo JSON</span>
+          </button>
         </div>
 
         <div className="flex flex-wrap gap-2 pt-1">
@@ -430,6 +604,114 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
           </div>
           <span className="text-xs font-semibold text-rose-300">Explorar</span>
         </button>
+      </section>
+
+      {/* 5b. Modos Especiales, Temas y Accesibilidad */}
+      <section className={`anim-card-stagger flex flex-col gap-3 rounded-3xl p-4 ${surface}`} style={{ '--stagger': 4 } as React.CSSProperties}>
+        <div className="flex items-center gap-2 text-xs font-semibold text-amber-300">
+          <Sparkles className="h-4 w-4" />
+          <span>Modos Especiales, Temas & Accesibilidad</span>
+        </div>
+
+        <div className="flex flex-wrap gap-1.5">
+          {SOUND_PROFILES.map((prof) => {
+            const active = (settings.soundProfile || 'auto') === prof.id;
+            return (
+              <button
+                key={prof.id}
+                type="button"
+                title={prof.desc}
+                onClick={() => {
+                  const def = PRO_EQ_PRESETS[prof.preset];
+                  onUpdateSettings({
+                    soundProfile: prof.id,
+                    powerSaver: prof.id === 'powersave' ? true : settings.powerSaver,
+                    eq: {
+                      ...settings.eq,
+                      preset: prof.preset,
+                      bands: [...def.bands5] as [number, number, number, number, number],
+                      graphicBands31: expand5To31Bands(def.bands5),
+                      preampDb: def.preampDb,
+                      bassBoostDb: prof.bassBoostDb ?? def.bassBoostDb ?? 0,
+                      reverbMix: prof.reverbMix ?? def.reverbMix ?? 0,
+                      virtualizer: prof.virtualizer ?? def.virtualizer ?? 0,
+                    },
+                  });
+                }}
+                className={`rounded-full px-3 py-1 text-[11px] font-semibold transition ${
+                  active
+                    ? 'bg-amber-400 text-slate-950 shadow'
+                    : 'border border-white/12 bg-white/6 text-slate-200 hover:bg-white/14'
+                }`}
+              >
+                {prof.label}
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 border-t border-white/10 pt-2.5 text-xs">
+          <span className="text-slate-400">Tema:</span>
+          {(
+            [
+              { id: 'dark', label: 'Oscuro' },
+              { id: 'light', label: 'Claro Glass' },
+              { id: 'walkman', label: 'Walkman' },
+              { id: 'futuristic', label: 'Futurista' },
+            ] as { id: AppThemeMode; label: string }[]
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => onUpdateSettings({ themeMode: t.id })}
+              className={`rounded-lg px-2.5 py-1 text-[11px] font-semibold ${
+                (settings.themeMode || 'dark') === t.id
+                  ? 'bg-cyan-400 text-slate-950'
+                  : 'bg-white/8 text-slate-300 hover:bg-white/15'
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="grid grid-cols-2 gap-2 border-t border-white/10 pt-2.5 text-xs">
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ largeText: !settings.largeText })}
+            className={`rounded-xl border px-3 py-2 font-semibold ${
+              settings.largeText
+                ? 'border-emerald-400/50 bg-emerald-500/20 text-emerald-200'
+                : 'border-white/12 bg-white/5 text-slate-300'
+            }`}
+          >
+            Texto Grande {settings.largeText ? 'ON' : 'OFF'}
+          </button>
+          <button
+            type="button"
+            onClick={() => onUpdateSettings({ highContrast: !settings.highContrast })}
+            className={`rounded-xl border px-3 py-2 font-semibold ${
+              settings.highContrast
+                ? 'border-yellow-400/50 bg-yellow-500/20 text-yellow-200'
+                : 'border-white/12 bg-white/5 text-slate-300'
+            }`}
+          >
+            Alto Contraste {settings.highContrast ? 'ON' : 'OFF'}
+          </button>
+        </div>
+
+        {/* Honest Hardware & Codec Capability Indicators */}
+        <div className="flex flex-wrap gap-1.5 border-t border-white/10 pt-2.5 text-[10px]">
+          <span className="rounded-full bg-emerald-500/20 px-2.5 py-0.5 font-semibold text-emerald-200">
+            MP3 · AAC · FLAC · WAV · Opus · OGG · MIDI (Activo)
+          </span>
+          <span className="rounded-full bg-sky-500/20 px-2.5 py-0.5 font-semibold text-sky-200">
+            Audio Espacial Virtual DSP (Activo)
+          </span>
+          <span className="rounded-full bg-amber-500/18 px-2.5 py-0.5 font-semibold text-amber-200">
+            Dolby Atmos / DSD / FM Física (Según hardware y licencia del equipo)
+          </span>
+        </div>
       </section>
 
       {/* 6. Almacenamiento */}

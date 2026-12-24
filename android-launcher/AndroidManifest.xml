@@ -40,7 +40,7 @@
             android:launchMode="singleTask"
             android:clearTaskOnLaunch="true"
             android:stateNotNeeded="true"
-            android:screenOrientation="portrait">
+            android:screenOrientation="fullSensor">
 
             <!-- Launcher estándar -->
             <intent-filter>
