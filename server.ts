@@ -1086,7 +1086,18 @@ app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction)
   next(err);
 });
 
-// ==================== APK ZIP DOWNLOAD ====================
+// ==================== APK ZIP & INSTALLABLE APK DOWNLOAD ====================
+app.get(['/download/PrismaTune-v4.0.0.apk', '/download/PrismaTune.apk'], (_req, res) => {
+  const apkPath = path.resolve('downloads/PrismaTune-v4.0.0.apk');
+  res.setHeader('Content-Type', 'application/vnd.android.package-archive');
+  res.setHeader('Cache-Control', 'no-store');
+  res.download(apkPath, 'PrismaTune-v4.0.0.apk', (err) => {
+    if (err && !res.headersSent) {
+      res.status(404).json({ error: 'El archivo PrismaTune-v4.0.0.apk aún no está disponible.' });
+    }
+  });
+});
+
 app.get('/download/PrismaTune-APK.zip', (_req, res) => {
   const zipPath = path.resolve('downloads/PrismaTune-APK.zip');
   res.setHeader('Content-Type', 'application/zip');

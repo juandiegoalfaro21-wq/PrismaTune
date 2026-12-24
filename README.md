@@ -7,15 +7,17 @@ Centro multimedia, reproductor de audio profesional y launcher todo-en-uno con d
 
 ---
 
-## Cómo obtener el APK real en GitHub (automático)
+## APK instalable incluido (listo para Android 7.0 a 15)
 
-Este repositorio incluye un flujo automático de **GitHub Actions** ([`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml)) que compila el **APK real de Android** usando **Node.js 20 + Java 17 + Android SDK + Capacitor + Gradle** cada vez que subes cambios a `main`:
+Este repositorio **ya incluye el APK real, compilado, alineado y firmado** (`v2 + v3`):
+- **[`PrismaTune-v4.0.0.apk`](./PrismaTune-v4.0.0.apk)** (también en `downloads/PrismaTune-v4.0.0.apk`)
+- **Paquete:** `com.prismatune.launcher` · **Versión:** `4.0.0` (`versionCode 400`) · **Android:** 7.0+ (`minSdk 24` / `targetSdk 34`)
+- **Incluye:** servidor HTTP local integrado (soporta módulos ES, Web Audio API, cámara/micrófono y `localStorage`/`IndexedDB` sin conexión), puente nativo `MediaStore` para escanear música real del teléfono, botones físicos de volumen interno, rotación horizontal/vertical (**Modo Cine**) y opción de usarse como Launcher `HOME`.
 
-1. Sube este proyecto a tu repositorio de GitHub (usando el botón de GitHub en AI Studio).
-2. Ve a la pestaña **Actions** de tu repositorio en GitHub y espera unos minutos a que termine **`Compilar APK Android (PrismaTune)`** (o ejecútalo manualmente con **Run workflow**).
-3. Cuando termine en verde, descarga **`PrismaTune-v4.0.0.apk`** desde:
-   - La sección **Releases** de tu repositorio (se publica automáticamente con el APK y el ZIP).
-   - O desde el apartado **Artifacts** dentro de la ejecución en **Actions**.
+> Al instalar en Android, si aparece *"Instalar apps de origen desconocido"*, autorízalo para tu navegador o gestor de archivos.
+
+### Recompilación automática en GitHub Actions
+También incluye [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) para compilar y publicar automáticamente nuevas versiones del APK con **Capacitor + Gradle** en **Releases** y **Actions**.
 
 ### Opción rápida con el ZIP incluido
 También se incluye el paquete web listo para convertidores **ZIP a APK** en:
