@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Battery,
   Bluetooth,
@@ -96,6 +96,29 @@ export const FloatingTopBar: React.FC<FloatingTopBarProps> = ({
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [isListeningVoice, setIsListeningVoice] = useState(false);
   const [voiceNote, setVoiceNote] = useState<string | null>(null);
+  const barRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!showVolPopover && !showMenuPopover) return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (barRef.current && !barRef.current.contains(e.target as Node)) {
+        setShowVolPopover(false);
+        setShowMenuPopover(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setShowVolPopover(false);
+        setShowMenuPopover(false);
+      }
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [showVolPopover, showMenuPopover]);
 
   const startVoiceSearch = () => {
     const win = window as unknown as {
@@ -213,6 +236,7 @@ export const FloatingTopBar: React.FC<FloatingTopBarProps> = ({
   return (
     <header className="pointer-events-none fixed inset-x-0 top-0 z-40 flex flex-col items-center px-3 pt-2.5 sm:px-5 sm:pt-3.5">
       <div
+        ref={barRef}
         className={`pointer-events-auto relative flex h-12 w-full max-w-[980px] items-center justify-between gap-1.5 rounded-full px-2 sm:h-[52px] sm:gap-2.5 sm:px-2.5 ${
           liquidGlass
             ? 'liquid-glass-topbar'

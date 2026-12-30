@@ -46,6 +46,7 @@ import { ProEqualizerStudio } from './components/ProEqualizerStudio';
 import { DiscoverModule } from './components/modules/DiscoverModule';
 import { MusicStudioModule } from './components/modules/MusicStudioModule';
 import { PodcastsModule } from './components/modules/PodcastsModule';
+import { PrismaLabsModule } from './components/modules/PrismaLabsModule';
 import { StatsSocialModule } from './components/modules/StatsSocialModule';
 import { DiagnosticsModule } from './components/modules/DiagnosticsModule';
 import { GalleryModule } from './components/modules/GalleryModule';
@@ -186,8 +187,12 @@ export default function App() {
   const [galleryItems, setGalleryItems] = useState<GalleryItem[]>([]);
 
   const [activeModule, setActiveModuleState] = useState<AppModuleId>('home');
-  const [navHistory, setNavHistory] = useState<AppModuleId[]>(['home']);
-  const [navIndex, setNavIndex] = useState(0);
+  const [navState, setNavState] = useState<{ history: AppModuleId[]; index: number }>({
+    history: ['home'],
+    index: 0,
+  });
+  const navHistory = navState.history;
+  const navIndex = navState.index;
   const [libraryCategory, setLibraryCategory] = useState<LibraryCategoryId | null>(null);
   const [topSearchQuery, setTopSearchQuery] = useState('');
   const [auroraPalette, setAuroraPalette] = useState<CoverPalette>(DEFAULT_COVER_PALETTE);
@@ -240,6 +245,19 @@ export default function App() {
     return ordered;
   }, [queueIds, tracks]);
 
+  const pushNavModule = useCallback((next: AppModuleId) => {
+    setActiveModuleState((curr) => {
+      if (curr === next) return curr;
+      setNavState((prev) => {
+        const sliced = prev.history.slice(0, prev.index + 1);
+        sliced.push(next);
+        const trimmed = sliced.slice(-24);
+        return { history: trimmed, index: trimmed.length - 1 };
+      });
+      return next;
+    });
+  }, []);
+
   const setActiveModule = useCallback(
     (next: AppModuleId) => {
       if (
@@ -252,33 +270,28 @@ export default function App() {
         setPinModalMode('unlock');
         return;
       }
-      setActiveModuleState((curr) => {
-        if (curr === next) return curr;
-        setNavHistory((hist) => {
-          const sliced = hist.slice(0, navIndex + 1);
-          sliced.push(next);
-          return sliced.slice(-24);
-        });
-        setNavIndex((idx) => Math.min(23, idx + 1));
-        return next;
-      });
+      pushNavModule(next);
     },
-    [navIndex, settings.appsPinEnabled, settings.appsPinHash, appsUnlocked]
+    [pushNavModule, settings.appsPinEnabled, settings.appsPinHash, appsUnlocked]
   );
 
   const handleGoBack = useCallback(() => {
-    if (navIndex <= 0) return;
-    const nextIdx = navIndex - 1;
-    setNavIndex(nextIdx);
-    setActiveModuleState(navHistory[nextIdx] || 'home');
-  }, [navHistory, navIndex]);
+    setNavState((prev) => {
+      if (prev.index <= 0) return prev;
+      const nextIdx = prev.index - 1;
+      setActiveModuleState(prev.history[nextIdx] || 'home');
+      return { ...prev, index: nextIdx };
+    });
+  }, []);
 
   const handleGoForward = useCallback(() => {
-    if (navIndex >= navHistory.length - 1) return;
-    const nextIdx = navIndex + 1;
-    setNavIndex(nextIdx);
-    setActiveModuleState(navHistory[nextIdx] || 'home');
-  }, [navHistory, navIndex]);
+    setNavState((prev) => {
+      if (prev.index >= prev.history.length - 1) return prev;
+      const nextIdx = prev.index + 1;
+      setActiveModuleState(prev.history[nextIdx] || 'home');
+      return { ...prev, index: nextIdx };
+    });
+  }, []);
 
   const prevModuleRef = useRef<AppModuleId>(activeModule);
   useEffect(() => {
@@ -568,28 +581,31 @@ export default function App() {
     mediaDB
       .getAllTracks()
       .then((dbTracks) => {
-        setTracks((prev) => {
-          if (dbTracks.length === 0 && prev.length === 0) return prev;
-          const next = deduplicateTracks([...prev, ...dbTracks], activeTrackId).sort(
-            (a, b) => b.addedAt - a.addedAt
-          );
-          tracksRef.current = next;
-          if (next.length !== prev.length || next.length !== dbTracks.length) {
-            storage.saveTracks(next);
-          }
-          const active =
-            (activeTrackId ? next.find((t) => t.id === activeTrackId) : null) || next[0] || null;
-          if (active && !audioEngine.getState().track) {
-            void audioEngine.loadTrack(active, false);
-          }
-          return next;
-        });
+        const merged = deduplicateTracks([...tracksRef.current, ...dbTracks], activeTrackId).sort(
+          (a, b) => b.addedAt - a.addedAt
+        );
+        if (merged.length === 0 && dbTracks.length === 0 && tracksRef.current.length === 0) {
+          return;
+        }
+        const changed =
+          merged.length !== tracksRef.current.length || merged.length !== dbTracks.length;
+        tracksRef.current = merged;
+        setTracks(merged);
+        if (changed) {
+          storage.saveTracks(merged);
+        }
+        const active =
+          (activeTrackId ? merged.find((t) => t.id === activeTrackId) : null) || merged[0] || null;
+        if (active && !audioEngine.getState().track) {
+          void audioEngine.loadTrack(active, false);
+        }
       })
       .catch(() => {});
 
     const runAutoLibrarySync = async () => {
       try {
-        const currentTracks = await mediaDB.getAllTracks().catch(() => storage.getTracks());
+        const dbTracks = await mediaDB.getAllTracks().catch(() => []);
+        const currentTracks = dbTracks.length > 0 ? dbTracks : storage.getTracks();
         const currentFolders = storage.getFolders();
         const res = await verifyAndRescanSavedFolders({
           existingTracks: currentTracks,
@@ -707,7 +723,7 @@ export default function App() {
       return;
     }
     void audioEngine.togglePlay();
-  }, [activeTrack]);
+  }, [activeTrack, setActiveModule]);
 
   const handleNextTrack = useCallback(() => {
     const list = queueTracks.length > 0 ? queueTracks : tracks;
@@ -767,12 +783,20 @@ export default function App() {
     audioEngine.setOnEnded(() => {
       if (settings.repeatMode === 'one') {
         audioEngine.seek(0);
-        audioEngine.play();
+        void audioEngine.play();
       } else if (settings.repeatMode === 'all') {
         handleNextTrack();
+      } else {
+        // repeatMode === 'off': advance through queue and stop after the last track
+        const list = queueTracks.length > 0 ? queueTracks : tracks;
+        if (list.length === 0 || !activeTrack) return;
+        const idx = list.findIndex((t) => t.id === activeTrack.id);
+        if (idx >= 0 && idx < list.length - 1) {
+          handleSelectTrack(list[idx + 1], true);
+        }
       }
     });
-  }, [settings.repeatMode, handleNextTrack]);
+  }, [settings.repeatMode, handleNextTrack, queueTracks, tracks, activeTrack, handleSelectTrack]);
 
   const handleMergeSyncedTracks = useCallback(
     (incomingTracks: Track[], incomingFolders: MusicFolder[] = [], autoPlayFirst = false) => {
@@ -833,14 +857,27 @@ export default function App() {
       await mediaDB.deleteAudioBlob(t.id).catch(() => {});
     }
     await mediaDB.deleteFolderHandle(folderId).catch(() => {});
+    const removedIds = new Set(toRemove.map((t) => t.id));
     const nextTracks = tracks.filter((t) => t.folderId !== folderId);
     const nextFolders = folders.filter((f) => f.id !== folderId);
     tracksRef.current = nextTracks;
     setTracks(nextTracks);
     setFolders(nextFolders);
+    setQueueIds((prev) => prev.filter((id) => !removedIds.has(id)));
+    setPlaylists((prev) => {
+      const next = prev.map((pl) => ({
+        ...pl,
+        trackIds: pl.trackIds.filter((id) => !removedIds.has(id)),
+      }));
+      storage.savePlaylists(next);
+      return next;
+    });
     storage.saveTracks(nextTracks);
     storage.saveFolders(nextFolders);
-    if (activeTrack && toRemove.some((t) => t.id === activeTrack.id)) {
+    if (previewTrack && removedIds.has(previewTrack.id)) {
+      setPreviewTrack(null);
+    }
+    if (activeTrack && removedIds.has(activeTrack.id)) {
       handleSelectTrack(nextTracks[0] || null, false);
     }
   };
@@ -897,6 +934,8 @@ export default function App() {
     setTracks([]);
     setFolders([]);
     setPlaylists([]);
+    setQueueIds([]);
+    setPreviewTrack(null);
     storage.saveTracks([]);
     storage.saveFolders([]);
     storage.savePlaylists([]);
@@ -926,6 +965,7 @@ export default function App() {
       storage.saveTracks(next);
       return next;
     });
+    setPreviewTrack((prev) => (prev && prev.id === updated.id ? updated : prev));
     setEditingTrack(null);
   }, []);
 
@@ -979,6 +1019,12 @@ export default function App() {
       christmasMode: inSeasonNow ? restoredSettings.christmasMode : false,
       progressBarTip: getSeasonSafeTipStyle(restoredSettings.progressBarTip, inSeasonNow),
     };
+    if (
+      safeSettings.christmasMode !== restoredSettings.christmasMode ||
+      safeSettings.progressBarTip !== restoredSettings.progressBarTip
+    ) {
+      storage.saveSettings(safeSettings);
+    }
     setSettings(safeSettings);
     audioEngine.setVolume(safeSettings.volume);
     audioEngine.setMuted(safeSettings.muted);
@@ -1018,6 +1064,8 @@ export default function App() {
     },
     [activeModule, setActiveModule]
   );
+
+  const notesCount = React.useMemo(() => storage.getNotes().length, [activeModule]);
 
   const renderRightOrMobileModule = (target: AppModuleId) => {
     switch (target) {
@@ -1088,7 +1136,7 @@ export default function App() {
             trackCount={tracks.length}
             galleryCount={galleryItems.length}
             eventCount={events.length}
-            notesCount={storage.getNotes().length}
+            notesCount={notesCount}
             connectedBt={connectedBt}
             launcherLock={settings.launcherLock}
             customApps={customApps}
@@ -1298,6 +1346,7 @@ export default function App() {
         return (
           <WifiTransferModule
             liquidGlass={settings.liquidGlass}
+            existingTracks={tracks}
             onImportTracks={(newTracks, folderName) => {
               const folder: MusicFolder = {
                 id: `wifi-${Date.now()}`,
@@ -1344,6 +1393,18 @@ export default function App() {
             internalVolume={settings.muted ? 0 : Math.min(1, settings.volume)}
             internalMuted={settings.muted}
             onPauseMainAudio={() => audioEngine.pause()}
+          />
+        );
+      case 'prismalabs':
+        return (
+          <PrismaLabsModule
+            liquidGlass={settings.liquidGlass}
+            tracks={tracks}
+            activeTrack={activeTrack}
+            isPlaying={playback.isPlaying}
+            eq={settings.eq}
+            onChangeEq={(eq) => updateSettings({ eq })}
+            onSelectTrack={(t, autoPlay = true) => handleSelectTrack(t, autoPlay)}
           />
         );
       case 'stats':
@@ -1837,7 +1898,7 @@ export default function App() {
             setPinModalMode(null);
             if (pendingLauncherNav) {
               setPendingLauncherNav(false);
-              setActiveModuleState('launcher');
+              pushNavModule('launcher');
             }
           }
         }}

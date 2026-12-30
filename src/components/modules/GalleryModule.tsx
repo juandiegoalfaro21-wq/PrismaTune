@@ -37,6 +37,7 @@ export const GalleryModule: React.FC<GalleryModuleProps> = ({
 }) => {
   const [filter, setFilter] = useState<'all' | 'photo' | 'video' | 'favorite'>('all');
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement | null>(null);
 
   const filtered = items.filter((item) => {
@@ -50,23 +51,39 @@ export const GalleryModule: React.FC<GalleryModuleProps> = ({
   const surface = liquidGlass ? 'glass-surface-subtle' : 'flat-surface-subtle';
 
   const handleImportFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const MAX_BYTES = 15 * 1024 * 1024;
     const files = Array.from(e.target.files || []);
+    setImportError(null);
+    const rejected: string[] = [];
     files.forEach((file) => {
+      if (file.size > MAX_BYTES) {
+        rejected.push(file.name);
+        return;
+      }
       const isVideo = file.type.startsWith('video/');
       const reader = new FileReader();
+      reader.onerror = () => {
+        setImportError(`No se pudo leer "${file.name}".`);
+      };
       reader.onloadend = () => {
+        if (typeof reader.result !== 'string') return;
         onImportMedia({
           id: `${isVideo ? 'video' : 'photo'}-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
           kind: isVideo ? 'video' : 'photo',
           title: file.name.replace(/\.[^/.]+$/, ''),
           createdAt: Date.now(),
-          dataUrl: reader.result as string,
+          dataUrl: reader.result,
           favorite: false,
           sizeBytes: file.size,
         });
       };
       reader.readAsDataURL(file);
     });
+    if (rejected.length > 0) {
+      setImportError(
+        `Archivo(s) mayores a 15 MB omitidos para evitar saturar el almacenamiento local: ${rejected.join(', ')}.`
+      );
+    }
     e.target.value = '';
   };
 
@@ -111,6 +128,12 @@ export const GalleryModule: React.FC<GalleryModuleProps> = ({
           </button>
         </div>
       </div>
+
+      {importError && (
+        <div className="rounded-2xl border border-amber-400/35 bg-amber-500/15 px-3.5 py-2 text-xs text-amber-100">
+          {importError}
+        </div>
+      )}
 
       {/* Filter Segmented Bar */}
       <div className={`grid grid-cols-4 gap-1 rounded-xl p-1 ${surface}`}>

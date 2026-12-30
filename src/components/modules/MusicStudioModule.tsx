@@ -122,6 +122,9 @@ export const MusicStudioModule: React.FC<MusicStudioModuleProps> = ({
   const [tunerError, setTunerError] = useState<string | null>(null);
   const tunerStreamRef = useRef<MediaStream | null>(null);
   const tunerRafRef = useRef<number>(0);
+  const keyTimerRef = useRef<number | null>(null);
+  const gridRef = useRef<boolean[][]>(grid);
+  gridRef.current = grid;
 
   const ctxRef = useRef<AudioContext | null>(null);
   const getCtx = () => {
@@ -159,7 +162,10 @@ export const MusicStudioModule: React.FC<MusicStudioModuleProps> = ({
     osc.start(now);
     osc.stop(now + v.attack + v.release + 0.05);
     setActiveKey(name);
-    window.setTimeout(() => setActiveKey((curr) => (curr === name ? null : curr)), 220);
+    if (keyTimerRef.current) window.clearTimeout(keyTimerRef.current);
+    keyTimerRef.current = window.setTimeout(() => {
+      setActiveKey((curr) => (curr === name ? null : curr));
+    }, 220);
   };
 
   const triggerDrumHit = (row: number) => {
@@ -225,14 +231,14 @@ export const MusicStudioModule: React.FC<MusicStudioModuleProps> = ({
     let s = 0;
     const id = window.setInterval(() => {
       setStepIdx(s);
-      grid.forEach((row, rIdx) => {
+      gridRef.current.forEach((row, rIdx) => {
         if (row[s]) triggerDrumHit(rIdx);
       });
       s = (s + 1) % 16;
     }, ms);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [drumPlaying, bpm, grid]);
+  }, [drumPlaying, bpm]);
 
   useEffect(() => {
     if (!metroOn) {
@@ -273,7 +279,19 @@ export const MusicStudioModule: React.FC<MusicStudioModuleProps> = ({
   };
 
   useEffect(() => {
+    if (tab !== 'tuner' && tunerActive) {
+      stopTuner();
+    }
+  }, [tab, tunerActive]);
+
+  useEffect(() => {
+    const onVis = () => {
+      if (document.hidden) stopTuner();
+    };
+    document.addEventListener('visibilitychange', onVis);
     return () => {
+      document.removeEventListener('visibilitychange', onVis);
+      if (keyTimerRef.current) window.clearTimeout(keyTimerRef.current);
       stopTuner();
       ctxRef.current?.close().catch(() => {});
     };

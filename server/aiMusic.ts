@@ -31,9 +31,16 @@ function isSafeHttpUrl(rawUrl: string): boolean {
       host === 'localhost' ||
       host === '127.0.0.1' ||
       host === '0.0.0.0' ||
+      host === '::1' ||
+      host === '[::1]' ||
       host.startsWith('10.') ||
       host.startsWith('192.168.') ||
-      host.startsWith('169.254.')
+      host.startsWith('169.254.') ||
+      /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
+      host.startsWith('[fe80:') ||
+      host.startsWith('fe80:') ||
+      host.startsWith('[fc') ||
+      host.startsWith('[fd')
     ) {
       return false;
     }

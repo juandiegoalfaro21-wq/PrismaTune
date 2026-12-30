@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   Battery,
+  Disc3,
   Minus,
   Pause,
   Play,
@@ -73,11 +74,20 @@ export const CarModeModule: React.FC<CarModeModuleProps> = ({
 
       {/* Big Cover & High-Contrast Track Text */}
       <div className="flex flex-col items-center gap-5 text-center sm:flex-row sm:text-left">
-        <img
-          src={track ? getResolvedTrackCover(track) : undefined}
-          alt={track?.title || 'Sin canción'}
-          className="h-40 w-40 shrink-0 rounded-[28px] border-2 border-white/30 bg-white/10 object-cover shadow-2xl sm:h-48 sm:w-48"
-        />
+        {track ? (
+          <img
+            src={getResolvedTrackCover(track)}
+            alt={track.title}
+            className="h-40 w-40 shrink-0 rounded-[28px] border-2 border-white/30 bg-white/10 object-cover shadow-2xl sm:h-48 sm:w-48"
+          />
+        ) : (
+          <div
+            aria-label="Sin canción"
+            className="flex h-40 w-40 shrink-0 items-center justify-center rounded-[28px] border-2 border-white/30 bg-white/10 shadow-2xl sm:h-48 sm:w-48"
+          >
+            <Disc3 className="h-16 w-16 text-emerald-300/80" />
+          </div>
+        )}
         <div className="min-w-0 flex-1">
           <div className="text-xs font-bold uppercase tracking-[0.22em] text-emerald-300">
             Modo Coche · Alta Visibilidad

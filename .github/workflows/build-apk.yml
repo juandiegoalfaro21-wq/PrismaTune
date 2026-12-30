@@ -11,7 +11,7 @@ permissions:
 
 jobs:
   build-android-apk:
-    name: Generar APK Android v4.0.0
+    name: Generar APK Android v3.5.0
     runs-on: ubuntu-latest
 
     steps:
@@ -35,7 +35,7 @@ jobs:
       - name: Leer versión del proyecto
         id: meta
         run: |
-          VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo "4.0.0")
+          VERSION=$(cat VERSION 2>/dev/null | tr -d '[:space:]' || echo "3.5.0")
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
           echo "apk_name=PrismaTune-v${VERSION}.apk" >> "$GITHUB_OUTPUT"
 

@@ -43,6 +43,9 @@ function playChimeTone() {
       osc.start(t);
       osc.stop(t + 0.36);
     });
+    window.setTimeout(() => {
+      void ctx.close().catch(() => {});
+    }, 1500);
   } catch {
     // ignore
   }
@@ -77,7 +80,9 @@ export const ClockTimerModule: React.FC<ClockTimerModuleProps> = ({ liquidGlass 
     swStartRef.current = performance.now() - swMs;
     let raf = 0;
     const tick = () => {
-      setSwMs(performance.now() - swStartRef.current);
+      if (!document.hidden) {
+        setSwMs(performance.now() - swStartRef.current);
+      }
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

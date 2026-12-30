@@ -93,7 +93,7 @@ export function inferDeviceTypeFromName(
   if (/headphone|headset|audífono|auricular|wh-|qc|momentum|xm\d|tune|studio|hd\s?\d|arctis|kraken|bose/i.test(lower)) {
     return 'headphones';
   }
-  if (/speaker|soundlink|flip|charge|boom|pill|homepod|echo|sonos|marshall|bocina|altavoz|parlante/i.test(lower)) {
+  if (/speaker|soundlink|flip|charge|boom|pill|homepod|echo|sonos|marshall|bocina|altavoz|parlante|built-in|default|predeterminado|sistema|system|internal|interno|output|salida|phone|tel[eé]fono|tablet/i.test(lower)) {
     return 'speaker';
   }
   if (/car|auto|sync|carplay|uconnect|kia|toyota|ford|bmw|audi|mazda/i.test(lower)) {

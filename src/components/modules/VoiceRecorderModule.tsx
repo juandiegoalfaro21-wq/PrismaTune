@@ -31,7 +31,10 @@ export const VoiceRecorderModule: React.FC<VoiceRecorderModuleProps> = ({
   const chunksRef = useRef<Blob[]>([]);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const clipsRef = useRef<RecordedClip[]>([]);
-  clipsRef.current = clips;
+  const mountedRef = useRef(true);
+  useEffect(() => {
+    clipsRef.current = clips;
+  }, [clips]);
 
   const surface = liquidGlass ? 'glass-surface-subtle' : 'flat-surface-subtle';
   const card = liquidGlass ? 'glass-surface' : 'flat-surface';
@@ -49,7 +52,10 @@ export const VoiceRecorderModule: React.FC<VoiceRecorderModuleProps> = ({
   }, [internalVolume]);
 
   useEffect(() => {
-    const stopClips = () => {
+    mountedRef.current = true;
+    const stopClips = (ev?: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }> | undefined)?.detail;
+      if (detail?.source === 'recorder') return;
       if (audioRef.current) {
         audioRef.current.pause();
         audioRef.current.removeAttribute('src');
@@ -59,6 +65,7 @@ export const VoiceRecorderModule: React.FC<VoiceRecorderModuleProps> = ({
     };
     window.addEventListener('prismatune:stop-external-audio', stopClips);
     return () => {
+      mountedRef.current = false;
       window.removeEventListener('prismatune:stop-external-audio', stopClips);
       if (recorderRef.current && recorderRef.current.state === 'recording') {
         recorderRef.current.stop();
@@ -98,6 +105,7 @@ export const VoiceRecorderModule: React.FC<VoiceRecorderModuleProps> = ({
       };
       recorder.onstop = () => {
         stream.getTracks().forEach((t) => t.stop());
+        if (!mountedRef.current) return;
         const blob = new Blob(chunksRef.current, { type: mimeType || 'audio/webm' });
         const url = URL.createObjectURL(blob);
         const durationSec = Math.max(1, Math.round((Date.now() - startedAt) / 1000));
@@ -131,6 +139,10 @@ export const VoiceRecorderModule: React.FC<VoiceRecorderModuleProps> = ({
       return;
     }
     onPauseMainAudio();
+    window.dispatchEvent(
+      new CustomEvent('prismatune:stop-external-audio', { detail: { source: 'recorder' } })
+    );
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     audio.src = clip.url;
     audio.volume = Math.max(0, Math.min(1, internalVolume));
     audio

@@ -122,8 +122,17 @@ export const CoverFlowStage: React.FC<CoverFlowStageProps> = ({
   const dragStartRef = useRef<{ x: number; y: number; pointerId: number; moved: boolean } | null>(null);
   const lastTapRef = useRef<{ id: string; at: number } | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
   const wheelLockRef = useRef(0);
   const prevActiveIdRef = useRef<string | null>(activeTrack?.id || null);
+
+  useEffect(() => {
+    return () => {
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -241,7 +250,8 @@ export const CoverFlowStage: React.FC<CoverFlowStageProps> = ({
 
     if (didMove) {
       suppressClickRef.current = true;
-      window.setTimeout(() => {
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 120);
     }
@@ -331,7 +341,7 @@ export const CoverFlowStage: React.FC<CoverFlowStageProps> = ({
         onPointerUp={finishDrag}
         onPointerCancel={finishDrag}
         onWheel={handleWheel}
-        className="coverflow-stage-perspective relative flex h-[310px] w-full max-w-[1160px] touch-pan-y items-center justify-center overflow-visible sm:h-[370px] lg:h-[400px]"
+        className="coverflow-stage-perspective relative flex h-[310px] w-full max-w-[1160px] touch-pan-y items-center justify-center overflow-visible sm:h-[370px] lg:h-[400px] [@media(orientation:landscape)_and_(max-height:540px)]:h-[205px]"
       >
         {/* Subtle Desktop Side Arrows */}
         {itemCount > 1 && focusedIndex > 0 && (
@@ -431,7 +441,7 @@ export const CoverFlowStage: React.FC<CoverFlowStageProps> = ({
                       ? 'filter 180ms ease, opacity 180ms ease'
                       : 'transform 560ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 420ms ease, filter 420ms ease, box-shadow 500ms ease',
                   }}
-                  className={`group absolute flex h-[288px] w-[216px] flex-col overflow-hidden rounded-[26px] text-left focus-visible:outline-2 focus-visible:outline-white sm:h-[346px] sm:w-[258px] lg:h-[372px] lg:w-[278px] ${
+                  className={`group absolute flex h-[288px] w-[216px] flex-col overflow-hidden rounded-[26px] text-left focus-visible:outline-2 focus-visible:outline-white sm:h-[346px] sm:w-[258px] lg:h-[372px] lg:w-[278px] [@media(orientation:landscape)_and_(max-height:540px)]:h-[192px] [@media(orientation:landscape)_and_(max-height:540px)]:w-[144px] ${
                     isCenter
                       ? 'coverflow-card-active cursor-pointer'
                       : 'coverflow-card-side cursor-pointer'
@@ -523,7 +533,7 @@ export const CoverFlowStage: React.FC<CoverFlowStageProps> = ({
                       ? 'filter 180ms ease, opacity 180ms ease'
                       : 'transform 560ms cubic-bezier(0.22, 1.12, 0.36, 1), opacity 420ms ease, filter 420ms ease',
                   }}
-                  className={`group absolute flex h-[288px] w-[216px] flex-col items-center justify-between overflow-hidden rounded-[26px] bg-gradient-to-br ${card.accent} p-6 text-center backdrop-blur-2xl sm:h-[346px] sm:w-[258px] lg:h-[372px] lg:w-[278px] ${
+                  className={`group absolute flex h-[288px] w-[216px] flex-col items-center justify-between overflow-hidden rounded-[26px] bg-gradient-to-br ${card.accent} p-6 text-center backdrop-blur-2xl sm:h-[346px] sm:w-[258px] lg:h-[372px] lg:w-[278px] [@media(orientation:landscape)_and_(max-height:540px)]:h-[192px] [@media(orientation:landscape)_and_(max-height:540px)]:w-[144px] [@media(orientation:landscape)_and_(max-height:540px)]:p-3 ${
                     isCenter ? 'coverflow-card-active' : 'coverflow-card-side'
                   }`}
                 >

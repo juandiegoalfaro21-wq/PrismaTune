@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { AppModuleId } from '../types/prismatune';
 
 interface BatteryManagerLike extends EventTarget {
@@ -107,14 +107,22 @@ export function useSystemStatus(
   }, []);
 
   // Launcher Back-Button Trap (Browser history + Android Capacitor hardware back)
+  const backGuardPushedRef = useRef(false);
   useEffect(() => {
-    if (!launcherLock) return;
+    if (!launcherLock) {
+      backGuardPushedRef.current = false;
+      return;
+    }
 
-    if (activeModule !== 'home') {
-      window.history.pushState({ prismatuneModule: activeModule }, '');
+    if (activeModule !== 'home' && !backGuardPushedRef.current) {
+      window.history.pushState({ prismatuneGuard: true }, '');
+      backGuardPushedRef.current = true;
+    } else if (activeModule === 'home') {
+      backGuardPushedRef.current = false;
     }
 
     const handlePopState = () => {
+      backGuardPushedRef.current = false;
       onReturnHome();
     };
 
@@ -170,18 +178,33 @@ export function useSystemStatus(
 
   useEffect(() => {
     let sentinel: { release: () => Promise<void> } | null = null;
+    let active = true;
     const nav = navigator as unknown as {
       wakeLock?: { request: (type: 'screen') => Promise<{ release: () => Promise<void> }> };
     };
-    if (wakeLockEnabled && nav.wakeLock) {
+    const acquireWakeLock = () => {
+      if (!active || !wakeLockEnabled || !nav.wakeLock || document.hidden) return;
       nav.wakeLock
         .request('screen')
         .then((s) => {
+          if (!active) {
+            void s.release().catch(() => {});
+            return;
+          }
           sentinel = s;
         })
         .catch(() => {});
-    }
+    };
+    acquireWakeLock();
+    const onVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        acquireWakeLock();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisibility);
     return () => {
+      active = false;
+      document.removeEventListener('visibilitychange', onVisibility);
       sentinel?.release().catch(() => {});
     };
   }, [wakeLockEnabled, kioskFullscreen]);

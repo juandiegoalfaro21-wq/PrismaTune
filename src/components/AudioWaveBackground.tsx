@@ -64,6 +64,10 @@ export const AudioWaveBackground: React.FC<AudioWaveBackgroundProps> = ({
     window.addEventListener('resize', resize);
 
     const draw = () => {
+      if (document.hidden) {
+        if (!prefersReducedMotion) rafId = requestAnimationFrame(draw);
+        return;
+      }
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       ctx.clearRect(0, 0, w, h);

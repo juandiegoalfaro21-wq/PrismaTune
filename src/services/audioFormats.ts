@@ -226,7 +226,11 @@ export function inferAudioMimeTypeFromName(fileName?: string, rawType?: string):
       rawType.startsWith('audio/') &&
       rawType !== 'audio/x-wav' &&
       rawType !== 'audio/wave' &&
-      rawType !== 'audio/mp3'
+      rawType !== 'audio/mp3' &&
+      rawType !== 'audio/x-m4a' &&
+      rawType !== 'audio/x-aac' &&
+      rawType !== 'audio/x-ogg' &&
+      rawType !== 'audio/x-flac'
     ) {
       return rawType;
     }

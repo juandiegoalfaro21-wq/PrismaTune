@@ -74,6 +74,7 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
   const [storageInfo, setStorageInfo] = useState<{ usedMb: string; quotaMb: string } | null>(null);
   const [showAndroidCode, setShowAndroidCode] = useState(false);
   const [clearedMsg, setClearedMsg] = useState<string | null>(null);
+  const [confirmClear, setConfirmClear] = useState(false);
 
   useEffect(() => {
     if (navigator.storage?.estimate) {
@@ -742,17 +743,46 @@ export const SettingsModule: React.FC<SettingsModuleProps> = ({
 
         {clearedMsg && <div className="anim-popover-enter text-xs text-emerald-300">{clearedMsg}</div>}
 
-        <button
-          type="button"
-          onClick={async () => {
-            await onClearLocalMedia();
-            setClearedMsg('Archivos locales importados y galería borrados.');
-          }}
-          className="press-spring flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-rose-600/20 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-600/35"
-        >
-          <Trash2 className="h-4 w-4" />
-          <span>Limpiar música importada y galería</span>
-        </button>
+        {confirmClear ? (
+          <div className="anim-popover-enter flex flex-col gap-2 rounded-2xl border border-rose-400/40 bg-rose-950/40 p-3">
+            <p className="text-xs font-medium text-rose-100">
+              ¿Seguro que deseas borrar la música importada y la galería guardada en este dispositivo?
+            </p>
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => setConfirmClear(false)}
+                className="press-spring flex min-h-[38px] flex-1 items-center justify-center rounded-xl bg-white/12 px-3 text-xs font-semibold text-white hover:bg-white/20"
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  setConfirmClear(false);
+                  await onClearLocalMedia();
+                  setClearedMsg('Archivos locales importados y galería borrados.');
+                }}
+                className="press-spring flex min-h-[38px] flex-1 items-center justify-center gap-1.5 rounded-xl bg-rose-600 px-3 text-xs font-semibold text-white hover:bg-rose-500"
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>Confirmar borrado</span>
+              </button>
+            </div>
+          </div>
+        ) : (
+          <button
+            type="button"
+            onClick={() => {
+              setClearedMsg(null);
+              setConfirmClear(true);
+            }}
+            className="press-spring flex min-h-[42px] items-center justify-center gap-2 rounded-xl bg-rose-600/20 px-3 text-xs font-semibold text-rose-200 hover:bg-rose-600/35"
+          >
+            <Trash2 className="h-4 w-4" />
+            <span>Limpiar música importada y galería</span>
+          </button>
+        )}
       </section>
     </div>
   );

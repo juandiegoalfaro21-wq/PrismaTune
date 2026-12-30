@@ -1,8 +1,8 @@
-# PrismaTune v4.0.0 — Sistema Multimedia & Launcher Liquid Glass
+# PrismaTune v3.5.0 — Sistema Multimedia, Prisma Labs & Launcher Liquid Glass
 
-Centro multimedia, reproductor de audio profesional y launcher todo-en-uno con diseño **Liquid Glass**, **Cover Flow 3D**, **Ecualizador de Estudio de 4 vistas**, **7 visualizadores a 60 fps**, **Estudio Musical**, **Descubrimiento con IA**, **Podcasts RSS**, **Radio FM real**, **Modo Navideño automático (1–25 de diciembre)** y soporte nativo Android mediante **Capacitor**.
+Centro multimedia, reproductor de audio profesional y launcher todo-en-uno con diseño **Liquid Glass**, **Cover Flow 3D**, **Prisma Labs (15 Experiencias Musicales Avanzadas)**, **Ecualizador de Estudio de 4 vistas**, **7 visualizadores a 60 fps**, **Estudio Musical**, **Descubrimiento con IA**, **Podcasts RSS**, **Radio FM real**, **Compatibilidad Universal (2020–2026)**, **Modo Navideño automático (1–25 de diciembre)** y soporte nativo Android.
 
-> **Versión actual:** `v4.0.0` (2026-12-24)  
+> **Versión actual:** `v3.5.0` (2026-12-24)  
 > **Ver historial completo de cambios:** [`CHANGELOG.md`](./CHANGELOG.md)
 
 ---
@@ -10,18 +10,38 @@ Centro multimedia, reproductor de audio profesional y launcher todo-en-uno con d
 ## APK instalable incluido (listo para Android 7.0 a 15)
 
 Este repositorio **ya incluye el APK real, compilado, alineado y firmado** (`v2 + v3`):
-- **[`PrismaTune-v4.0.0.apk`](./PrismaTune-v4.0.0.apk)** (también en `downloads/PrismaTune-v4.0.0.apk`)
-- **Paquete:** `com.prismatune.launcher` · **Versión:** `4.0.0` (`versionCode 400`) · **Android:** 7.0+ (`minSdk 24` / `targetSdk 34`)
-- **Incluye:** servidor HTTP local integrado (soporta módulos ES, Web Audio API, cámara/micrófono y `localStorage`/`IndexedDB` sin conexión), puente nativo `MediaStore` para escanear música real del teléfono, botones físicos de volumen interno, rotación horizontal/vertical (**Modo Cine**) y opción de usarse como Launcher `HOME`.
+- **[`PrismaTune-v3.5.0.apk`](./PrismaTune-v3.5.0.apk)** (también en `downloads/PrismaTune-v3.5.0.apk`)
+- **Paquete:** `com.prismatune.launcher` · **Versión:** `3.5.0` (`versionCode 350`) · **Android:** 7.0+ (`minSdk 24` / `targetSdk 34`)
+- **Incluye:** **Prisma Labs (15 herramientas)**, **Compatibilidad Universal 2020–2026**, servidor HTTP local integrado (módulos ES, Web Audio API, cámara/micrófono y `localStorage`/`IndexedDB` sin conexión), puente nativo `MediaStore`, botones físicos de volumen interno, rotación horizontal/vertical (**Modo Cine**) y opción Launcher `HOME`.
 
 > Al instalar en Android, si aparece *"Instalar apps de origen desconocido"*, autorízalo para tu navegador o gestor de archivos.
 
-### Recompilación automática en GitHub Actions
-También incluye [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) para compilar y publicar automáticamente nuevas versiones del APK con **Capacitor + Gradle** en **Releases** y **Actions**.
+### Alternativas para publicar y compartir el APK
+1. **GitHub Releases:** entra a tu repo → **Releases** → **Create a new release** (etiqueta `v3.5.0`) → arrastra **`PrismaTune-v3.5.0.apk`** → **Publish release**.
+2. **GitHub Actions automático:** incluye [`.github/workflows/build-apk.yml`](./.github/workflows/build-apk.yml) para compilar y publicar nuevas versiones del APK en **Releases** y **Actions**.
+3. **Página pública `/apk` integrada:** al publicar la app, cualquier persona puede abrir **`/apk`** y bajar el APK directo.
+4. **Respaldo rápido en la nube:** Google Drive (*Cualquier persona con el enlace*), MediaFire o MEGA.
 
 ### Opción rápida con el ZIP incluido
 También se incluye el paquete web listo para convertidores **ZIP a APK** en:
 - `downloads/PrismaTune-APK.zip` (con `index.html`, `manifest.json`, íconos y todos los recursos en rutas relativas `./`).
+
+### Nuevo en v3.5.0: Prisma Labs (15 Experiencias Musicales Avanzadas)
+1. Cirugía musical (aislamiento DSP de voz, graves, batería e instrumentos estéreo + export WAV).
+2. Concierto virtual 360° interactivo al ritmo de la música.
+3. Compositor inteligente con piano roll, reproducción real y exportación **WAV / MIDI**.
+4. Análisis forense de audio (espectrograma FFT, onda, clipping, silencios y cortes).
+5. Instrumentos en realidad aumentada (cámara real + piano, batería y guitarra).
+6. Álbumes tridimensionales con tacto y giroscopio.
+7. Inteligencia emocional musical (energía en vivo y filtro por ánimo).
+8. Simulador acústico en vivo (Estudio, Sala, Concierto, Estadio, Catedral, Club, Auto).
+9. Banda virtual sincronizada (baterista, guitarrista, pianista y cantante).
+10. Máquina del tiempo musical (60s, 70s, 80s, 90s, 2000s, Hoy + estética y EQ de época).
+11. Generador de videoclips (6 estilos 60 fps + grabación `.webm`).
+12. Restauración de grabaciones antiguas (ruido, clics, claridad, compresión, normalizar + WAV).
+13. Atlas musical mundial (mapa global + escalas regionales audibles).
+14. Transformador de arreglos (7 estilos con reproducción y export MIDI/WAV).
+15. Universo musical (galaxia interactiva con zoom y reproducción directa).
 
 ### Compatibilidad Universal (2020–2026)
 - **Samsung Galaxy (APK + Web/PWA):** S20–S26, Note20, Z Fold2–Z Fold7, Z Flip–Z Flip7 FE, A01–A73/A56 (incl. A01/A03 Core con Modo Ligero), M01–M62, F02s–F62 y C55.
@@ -31,7 +51,7 @@ También se incluye el paquete web listo para convertidores **ZIP a APK** en:
 
 ---
 
-## Todo lo que incluye PrismaTune v4.0.0
+## Todo lo que incluye PrismaTune v3.5.0
 
 ### 1. Reproductor Principal & Diseño Visual
 - **Carrusel Cover Flow 3D** con iluminación, sombras suaves y reflejos Liquid Glass.

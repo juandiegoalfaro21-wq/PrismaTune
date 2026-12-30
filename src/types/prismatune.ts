@@ -12,6 +12,7 @@ export type AppModuleId =
   | 'podcasts'
   | 'discover'
   | 'studio'
+  | 'prismalabs'
   | 'stats'
   | 'recorder'
   | 'bluetooth'

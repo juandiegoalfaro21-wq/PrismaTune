@@ -175,6 +175,10 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
     const startMs = performance.now();
 
     const drawFrame = (nowMs: number) => {
+      if (document.hidden) {
+        rafId = window.requestAnimationFrame(drawFrame);
+        return;
+      }
       const {
         pct: curPct,
         width: curW,
@@ -198,7 +202,7 @@ export const WavyProgressBar: React.FC<WavyProgressBarProps> = ({
         if (style === 'normal') {
           pathD = `M ${pad} ${midY} L ${tipX.toFixed(1)} ${midY}`;
         } else {
-          const step = 1.6;
+          const step = Math.max(2.5, Math.min(5, curW / 120));
           let d = `M ${pad} ${computeWaveY(pad, phase, style, playing).toFixed(2)}`;
           for (let x = pad + step; x < tipX; x += step) {
             const y = computeWaveY(x, phase, style, playing);

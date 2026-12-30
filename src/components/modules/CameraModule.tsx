@@ -26,6 +26,7 @@ export const CameraModule: React.FC<CameraModuleProps> = ({
   const streamRef = useRef<MediaStream | null>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const flashTimerRef = useRef<number | null>(null);
 
   const [mode, setMode] = useState<'photo' | 'video'>('photo');
   const [facing, setFacing] = useState<'environment' | 'user'>('environment');
@@ -95,9 +96,23 @@ export const CameraModule: React.FC<CameraModuleProps> = ({
     return () => clearInterval(timer);
   }, [recording]);
 
+  useEffect(() => {
+    return () => {
+      if (flashTimerRef.current !== null) {
+        window.clearTimeout(flashTimerRef.current);
+      }
+    };
+  }, []);
+
   const notifySaved = (msg: string) => {
+    if (flashTimerRef.current !== null) {
+      window.clearTimeout(flashTimerRef.current);
+    }
     setFlashMsg(msg);
-    window.setTimeout(() => setFlashMsg(null), 1800);
+    flashTimerRef.current = window.setTimeout(() => {
+      setFlashMsg(null);
+      flashTimerRef.current = null;
+    }, 1800);
   };
 
   const capturePhoto = () => {

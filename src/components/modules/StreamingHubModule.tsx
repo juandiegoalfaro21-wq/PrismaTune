@@ -572,6 +572,7 @@ export const StreamingHubModule: React.FC<StreamingHubModuleProps> = ({
 
   const handlePlaySpotifyTrack = async (track: SpotifyTrack, contextUri?: string) => {
     onPauseLocalAudio();
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     if (scAudioRef.current) scAudioRef.current.pause();
     setSpActionNote(null);
     setSpFallbackTrack(null);
@@ -607,6 +608,7 @@ export const StreamingHubModule: React.FC<StreamingHubModuleProps> = ({
 
   const handleToggleSpotifyPlayPause = async () => {
     onPauseLocalAudio();
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     try {
       if (spPlayerRef.current && spSdkDeviceId && spPlayback?.device?.id === spSdkDeviceId) {
         await spPlayerRef.current.togglePlay();
@@ -673,6 +675,7 @@ export const StreamingHubModule: React.FC<StreamingHubModuleProps> = ({
   const playSoundCloudTrack = useCallback(
     (track: SoundCloudTrack, listContext?: SoundCloudTrack[]) => {
       onPauseLocalAudio();
+      window.dispatchEvent(new Event('prismatune:stop-radio'));
       if (spPreviewAudioRef.current) spPreviewAudioRef.current.pause();
       if (listContext && listContext.length > 0) setScQueue(listContext);
 
@@ -711,6 +714,7 @@ export const StreamingHubModule: React.FC<StreamingHubModuleProps> = ({
       setScIsPlaying(false);
     } else {
       onPauseLocalAudio();
+      window.dispatchEvent(new Event('prismatune:stop-radio'));
       audio
         .play()
         .then(() => setScIsPlaying(true))
@@ -764,6 +768,7 @@ export const StreamingHubModule: React.FC<StreamingHubModuleProps> = ({
     e.preventDefault();
     if (!embedUrlInput.trim()) return;
     onPauseLocalAudio();
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     if (platform === 'spotify') {
       const next = normalizeSpotifyEmbed(embedUrlInput);
       setSpotifyEmbed(next);

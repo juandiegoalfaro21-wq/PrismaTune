@@ -73,6 +73,18 @@ export const AmbientVisualizerModal: React.FC<AmbientVisualizerModalProps> = ({
   }, [initialMode]);
 
   useEffect(() => {
+    if (open) return;
+    if (cinemaRot) {
+      setCinemaRot(false);
+      const orientation = screen.orientation as ScreenOrientation & { unlock?: () => void };
+      orientation?.unlock?.();
+      if (document.fullscreenElement) {
+        document.exitFullscreen?.().catch(() => {});
+      }
+    }
+  }, [open, cinemaRot]);
+
+  useEffect(() => {
     if (!open) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
@@ -102,6 +114,10 @@ export const AmbientVisualizerModal: React.FC<AmbientVisualizerModalProps> = ({
     window.addEventListener('resize', resize);
 
     const draw = () => {
+      if (document.hidden) {
+        rafId = requestAnimationFrame(draw);
+        return;
+      }
       frame++;
       phase += isPlaying ? 0.045 : 0.014;
       const w = canvas.clientWidth;
@@ -109,7 +125,7 @@ export const AmbientVisualizerModal: React.FC<AmbientVisualizerModalProps> = ({
       const hasFreq = audioEngine.getFrequencyData(freqBuf);
       const hasWave = audioEngine.getTimeDomainData(waveBuf);
 
-      if (frame % 6 === 0) {
+      if (isPlaying && frame % 8 === 0) {
         setMeters(audioEngine.getAudioMeters());
       }
 

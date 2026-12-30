@@ -189,7 +189,7 @@ export const storage = {
         : t
     );
     writeJSON(KEYS.tracks, slim);
-    void mediaDB.saveAllTracks(tracks).catch(() => {});
+    enqueueTracksSave(tracks);
   },
 
   getFolders: (): MusicFolder[] => readJSON<MusicFolder[]>(KEYS.folders, []),
@@ -320,10 +320,16 @@ export const storage = {
         writeJSON(KEYS.lyrics, parsed.lyrics);
         restored.push('Letras LRC');
       }
-      if (typeof parsed.spotifyUrl === 'string') {
+      if (
+        typeof parsed.spotifyUrl === 'string' &&
+        parsed.spotifyUrl.startsWith('https://open.spotify.com/')
+      ) {
         storage.saveSpotifyUrl(parsed.spotifyUrl);
       }
-      if (typeof parsed.soundcloudUrl === 'string') {
+      if (
+        typeof parsed.soundcloudUrl === 'string' &&
+        parsed.soundcloudUrl.startsWith('https://w.soundcloud.com/')
+      ) {
         storage.saveSoundCloudUrl(parsed.soundcloudUrl);
       }
       if (Array.isArray(parsed.calcHistory)) {
@@ -355,6 +361,14 @@ export interface SavedFolderHandleRecord {
 }
 
 let dbPromise: Promise<IDBDatabase> | null = null;
+let tracksWriteQueue: Promise<void> = Promise.resolve();
+
+function enqueueTracksSave(tracks: Track[]): void {
+  const snapshot = tracks.slice();
+  tracksWriteQueue = tracksWriteQueue
+    .then(() => mediaDB.saveAllTracks(snapshot))
+    .catch(() => {});
+}
 
 function openDB(): Promise<IDBDatabase> {
   if (dbPromise) return dbPromise;

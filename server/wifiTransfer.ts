@@ -178,11 +178,11 @@ export function registerWifiTransferRoutes(app: Express) {
     const safeName = sanitizeFilename(originalName);
     const id = crypto.randomUUID();
     const diskPath = path.join(UPLOAD_DIR, `${id}-${safeName}`);
+    const rawMime = typeof req.headers['content-type'] === 'string' ? req.headers['content-type'].split(';')[0].trim().toLowerCase() : '';
     const mimeType =
-      typeof req.headers['content-type'] === 'string' &&
-      !req.headers['content-type'].includes('application/json')
-        ? req.headers['content-type']
-        : 'audio/mpeg';
+      rawMime.startsWith('audio/') || rawMime === 'application/octet-stream' || rawMime === 'video/mp4'
+        ? rawMime
+        : 'application/octet-stream';
 
     let totalBytes = 0;
     let aborted = false;
@@ -244,7 +244,10 @@ export function registerWifiTransferRoutes(app: Express) {
       res.status(404).json({ error: 'El archivo ya no está en el servidor.' });
       return;
     }
-    res.setHeader('Content-Type', item.mimeType);
+    const safeMime = item.mimeType.startsWith('audio/') || item.mimeType === 'video/mp4' ? item.mimeType : 'application/octet-stream';
+    res.setHeader('Content-Type', safeMime);
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Disposition', 'attachment');
     res.setHeader('Content-Length', String(item.sizeBytes));
     fs.createReadStream(diskPath).pipe(res);
   });

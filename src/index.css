@@ -890,8 +890,16 @@
 }
 
 .theme-light-glass {
-  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.25) 0%, #cbd5e1 100%) !important;
-  color: #0f172a !important;
+  background: radial-gradient(120% 80% at 50% 0%, rgba(255, 255, 255, 0.35) 0%, #94a3b8 48%, #475569 100%) !important;
+  color: #f8fafc !important;
+}
+
+.theme-light-glass .glass-surface,
+.theme-light-glass .glass-surface-subtle,
+.theme-light-glass .liquid-glass-topbar,
+.theme-light-glass .liquid-glass-bottom-dock {
+  background-color: rgba(15, 23, 42, 0.62) !important;
+  border-color: rgba(255, 255, 255, 0.36) !important;
 }
 
 .theme-walkman-mode {

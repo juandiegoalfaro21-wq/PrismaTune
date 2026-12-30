@@ -47,6 +47,36 @@ export const PodcastsModule: React.FC<PodcastsModuleProps> = ({
     }
   });
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const positionsRef = useRef<Record<string, number>>(positions);
+  const lastSavedRef = useRef<number>(0);
+
+  useEffect(() => {
+    positionsRef.current = positions;
+  }, [positions]);
+
+  const flushPositions = () => {
+    try {
+      localStorage.setItem(POD_PROGRESS_KEY, JSON.stringify(positionsRef.current));
+    } catch {
+      // ignore quota
+    }
+  };
+
+  useEffect(() => {
+    const onStopExternal = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === 'podcasts') return;
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+      setPlaying(false);
+    };
+    window.addEventListener('prismatune:stop-external-audio', onStopExternal);
+    return () => {
+      window.removeEventListener('prismatune:stop-external-audio', onStopExternal);
+      flushPositions();
+    };
+  }, []);
 
   useEffect(() => {
     if (audioRef.current) {
@@ -82,9 +112,14 @@ export const PodcastsModule: React.FC<PodcastsModuleProps> = ({
 
   const playEpisode = (ep: PodcastEpisode) => {
     onPauseMainAudio();
+    window.dispatchEvent(
+      new CustomEvent('prismatune:stop-external-audio', { detail: { source: 'podcasts' } })
+    );
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     if (activeEp?.id === ep.id && audioRef.current) {
       if (playing) {
         audioRef.current.pause();
+        flushPositions();
         setPlaying(false);
       } else {
         void audioRef.current.play().catch(() => {});
@@ -97,7 +132,7 @@ export const PodcastsModule: React.FC<PodcastsModuleProps> = ({
       if (!audioRef.current) return;
       audioRef.current.src = ep.audioUrl;
       audioRef.current.playbackRate = speed;
-      const saved = positions[ep.audioUrl] || 0;
+      const saved = positionsRef.current[ep.audioUrl] || 0;
       if (saved > 5) audioRef.current.currentTime = saved;
       void audioRef.current.play().then(() => setPlaying(true)).catch(() => {
         setError('Este episodio no permitió reproducción directa en el navegador.');
@@ -105,16 +140,16 @@ export const PodcastsModule: React.FC<PodcastsModuleProps> = ({
     }, 30);
   };
 
-  const savePosition = (url: string, sec: number) => {
-    setPositions((prev) => {
-      const next = { ...prev, [url]: Math.floor(sec) };
-      try {
-        localStorage.setItem(POD_PROGRESS_KEY, JSON.stringify(next));
-      } catch {
-        // ignore quota
-      }
-      return next;
-    });
+  const savePosition = (url: string, sec: number, force = false) => {
+    const floored = Math.floor(sec);
+    if (!force && positionsRef.current[url] === floored) return;
+    positionsRef.current = { ...positionsRef.current, [url]: floored };
+    const now = Date.now();
+    if (force || now - lastSavedRef.current >= 4000) {
+      lastSavedRef.current = now;
+      setPositions(positionsRef.current);
+      flushPositions();
+    }
   };
 
   const surface = liquidGlass
@@ -214,7 +249,14 @@ export const PodcastsModule: React.FC<PodcastsModuleProps> = ({
         onTimeUpdate={(e) => {
           if (activeEp) savePosition(activeEp.audioUrl, e.currentTarget.currentTime);
         }}
-        onEnded={() => setPlaying(false)}
+        onPause={(e) => {
+          if (activeEp) savePosition(activeEp.audioUrl, e.currentTarget.currentTime, true);
+          setPlaying(false);
+        }}
+        onEnded={() => {
+          if (activeEp) savePosition(activeEp.audioUrl, 0, true);
+          setPlaying(false);
+        }}
       />
 
       {/* Episodes List */}

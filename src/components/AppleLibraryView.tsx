@@ -746,21 +746,23 @@ export const AppleLibraryView: React.FC<AppleLibraryViewProps> = ({
             : activeCatMeta?.label}
         </h2>
 
-        {selectedCategory !== 'onlineFiles' && (
-          <button
-            type="button"
-            onClick={() =>
-              onShufflePlayTracks(
-                trackListForView.length > 0 ? trackListForView : tracks
-              )
-            }
-            disabled={tracks.length === 0}
-            aria-label="Reproducción aleatoria"
-            className="press-spring flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-[#ff2d55] hover:bg-white/[0.14] disabled:opacity-40"
-          >
-            <Shuffle className="h-4 w-4" />
-          </button>
-        )}
+        {selectedCategory !== 'onlineFiles' && (() => {
+          const isLeafList =
+            (!activeGroupList || Boolean(selectedGroup)) &&
+            (selectedCategory !== 'playlists' || Boolean(selectedPlaylistId));
+          const shufflePool = isLeafList ? trackListForView : tracks;
+          return (
+            <button
+              type="button"
+              onClick={() => onShufflePlayTracks(shufflePool)}
+              disabled={shufflePool.length === 0}
+              aria-label="Reproducción aleatoria"
+              className="press-spring flex h-9 w-9 items-center justify-center rounded-full bg-white/[0.08] text-[#ff2d55] hover:bg-white/[0.14] disabled:opacity-40"
+            >
+              <Shuffle className="h-4 w-4" />
+            </button>
+          );
+        })()}
       </div>
 
       {/* ONLINE FILES VIEW */}

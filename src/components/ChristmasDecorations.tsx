@@ -77,7 +77,7 @@ export const ChristmasSnowCanvas: React.FC = () => {
     };
 
     const resize = () => {
-      const dpr = Math.min(window.devicePixelRatio || 1, 3);
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
       width = window.innerWidth;
       height = window.innerHeight;
       canvas.width = width * dpr;
@@ -90,6 +90,10 @@ export const ChristmasSnowCanvas: React.FC = () => {
     window.addEventListener('resize', resize);
 
     const drawFrame = () => {
+      if (document.hidden) {
+        if (!prefersReducedMotion) rafId = requestAnimationFrame(drawFrame);
+        return;
+      }
       ctx.clearRect(0, 0, width, height);
       windPhase += 0.0055;
       const globalWind = Math.sin(windPhase) * 0.26;
@@ -257,7 +261,7 @@ export const ChristmasGarlandLights: React.FC = () => {
  * posándose sobre los bordes superiores de tarjetas Liquid Glass y el ecualizador 3D.
  */
 export const SnowCap: React.FC<{ className?: string }> = ({ className = '' }) => {
-  const uid = useId();
+  const uid = useId().replace(/:/g, '');
   const topGrad = `${uid}-snow-top`;
   const rimGrad = `${uid}-snow-rim`;
   const shadowGrad = `${uid}-snow-shadow`;

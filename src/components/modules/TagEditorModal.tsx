@@ -48,6 +48,7 @@ export const TagEditorModal: React.FC<TagEditorModalProps> = ({
   const [genre, setGenre] = useState('');
   const [coverUrl, setCoverUrl] = useState<string | undefined>(undefined);
   const [busy, setBusy] = useState(false);
+  const [coverError, setCoverError] = useState<string | null>(null);
   const fileRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
@@ -57,6 +58,7 @@ export const TagEditorModal: React.FC<TagEditorModalProps> = ({
     setAlbum(track.album);
     setGenre(track.genre || '');
     setCoverUrl(track.coverUrl);
+    setCoverError(null);
   }, [open, track]);
 
   if (!open || !track) return null;
@@ -66,11 +68,12 @@ export const TagEditorModal: React.FC<TagEditorModalProps> = ({
     e.target.value = '';
     if (!file) return;
     setBusy(true);
+    setCoverError(null);
     try {
       const square = await cropImageFileToSquareDataUrl(file, 512);
       setCoverUrl(square);
     } catch {
-      // ignore invalid image
+      setCoverError('No se pudo cargar la imagen. Elige un archivo JPG, PNG o WebP válido.');
     } finally {
       setBusy(false);
     }
@@ -148,6 +151,9 @@ export const TagEditorModal: React.FC<TagEditorModalProps> = ({
               onChange={handlePickCover}
               className="hidden"
             />
+            {coverError && (
+              <p className="text-[11px] leading-snug text-rose-300">{coverError}</p>
+            )}
           </div>
         </div>
 

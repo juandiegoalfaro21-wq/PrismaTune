@@ -12,6 +12,7 @@ import {
   Disc3,
   Download,
   Film,
+  FlaskConical,
   GalleryHorizontalEnd,
   Globe,
   Grid,
@@ -376,6 +377,17 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
         palette: APP_COLOR_PALETTES.studio,
       },
       {
+        key: 'prismalabs',
+        kind: 'builtin',
+        id: 'prismalabs',
+        title: 'Prisma Labs',
+        subtitle: '15 experiencias IA, 360°, AR y DSP',
+        gradient: 'from-fuchsia-500/80 via-violet-700/60 to-slate-950/92',
+        accentGlow: 'rgba(217, 70, 239, 0.58)',
+        icon: <FlaskConical className="h-12 w-12" />,
+        palette: APP_COLOR_PALETTES.prismalabs,
+      },
+      {
         key: 'discover',
         kind: 'builtin',
         id: 'discover',
@@ -469,7 +481,16 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
   const stageRef = useRef<HTMLDivElement | null>(null);
   const dragStartRef = useRef<{ x: number; pointerId: number; moved: boolean } | null>(null);
   const suppressClickRef = useRef(false);
+  const suppressTimerRef = useRef<number | null>(null);
   const wheelLockRef = useRef(0);
+
+  useEffect(() => {
+    return () => {
+      if (suppressTimerRef.current !== null) {
+        window.clearTimeout(suppressTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const el = stageRef.current;
@@ -562,7 +583,8 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
     }
     if (didMove) {
       suppressClickRef.current = true;
-      window.setTimeout(() => {
+      if (suppressTimerRef.current !== null) window.clearTimeout(suppressTimerRef.current);
+      suppressTimerRef.current = window.setTimeout(() => {
         suppressClickRef.current = false;
       }, 120);
     }
@@ -777,7 +799,7 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
                 onPointerUp={finishDrag}
                 onPointerCancel={finishDrag}
                 onWheel={handleWheel}
-                className="coverflow-stage-perspective relative flex h-[315px] w-full max-w-[1140px] touch-pan-y items-center justify-center overflow-visible sm:h-[370px]"
+                className="coverflow-stage-perspective relative flex h-[315px] w-full max-w-[1140px] touch-pan-y items-center justify-center overflow-visible sm:h-[370px] [@media(orientation:landscape)_and_(max-height:540px)]:h-[205px]"
               >
                 {allItems.length > 1 && focusedIndex > 0 && (
                   <button
@@ -854,7 +876,7 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
                             ? `inset 0 1.5px 1px rgba(255,255,255,0.62), 0 34px 68px -14px rgba(0,0,0,0.72), 0 0 54px -14px ${item.accentGlow}`
                             : undefined,
                         }}
-                        className={`group relative flex h-[288px] w-[216px] flex-col items-center justify-between overflow-hidden rounded-[26px] bg-gradient-to-br ${item.gradient} p-6 text-center backdrop-blur-2xl sm:h-[340px] sm:w-[254px] ${
+                        className={`group relative flex h-[288px] w-[216px] flex-col items-center justify-between overflow-hidden rounded-[26px] bg-gradient-to-br ${item.gradient} p-6 text-center backdrop-blur-2xl sm:h-[340px] sm:w-[254px] [@media(orientation:landscape)_and_(max-height:540px)]:h-[192px] [@media(orientation:landscape)_and_(max-height:540px)]:w-[144px] [@media(orientation:landscape)_and_(max-height:540px)]:p-3 ${
                           isCenter
                             ? 'coverflow-card-active cursor-pointer'
                             : 'coverflow-card-side cursor-pointer'
@@ -1052,12 +1074,29 @@ export const AppLauncherGrid: React.FC<AppLauncherGridProps> = ({
               <span>Cerrar</span>
             </button>
           </div>
-          <iframe
-            src={activeCustomApp.url}
-            title={activeCustomApp.name}
-            sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
-            className="h-full w-full flex-1 border-0 bg-white"
-          />
+          {(() => {
+            let safeUrl: string | null = null;
+            try {
+              const parsed = new URL(activeCustomApp.url);
+              if (parsed.protocol === 'http:' || parsed.protocol === 'https:') {
+                safeUrl = parsed.toString();
+              }
+            } catch {
+              safeUrl = null;
+            }
+            return safeUrl ? (
+              <iframe
+                src={safeUrl}
+                title={activeCustomApp.name}
+                sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+                className="h-full w-full flex-1 border-0 bg-white"
+              />
+            ) : (
+              <div className="flex flex-1 items-center justify-center p-6 text-center text-sm text-amber-200">
+                Dirección no válida. Solo se permiten enlaces http o https.
+              </div>
+            );
+          })()}
         </div>
       )}
 

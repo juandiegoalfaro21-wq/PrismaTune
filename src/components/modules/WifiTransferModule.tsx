@@ -21,11 +21,13 @@ interface InboxItem {
 
 interface WifiTransferModuleProps {
   liquidGlass: boolean;
+  existingTracks?: Track[];
   onImportTracks: (newTracks: Track[], folderName: string) => void;
 }
 
 export const WifiTransferModule: React.FC<WifiTransferModuleProps> = ({
   liquidGlass,
+  existingTracks = [],
   onImportTracks,
 }) => {
   const [info, setInfo] = useState<WifiInfo | null>(null);
@@ -58,7 +60,9 @@ export const WifiTransferModule: React.FC<WifiTransferModuleProps> = ({
 
   useEffect(() => {
     void refresh();
-    const timer = window.setInterval(() => void refresh(), 6000);
+    const timer = window.setInterval(() => {
+      if (!document.hidden) void refresh();
+    }, 6000);
     return () => window.clearInterval(timer);
   }, [refresh]);
 
@@ -95,12 +99,16 @@ export const WifiTransferModule: React.FC<WifiTransferModuleProps> = ({
         folderCoversByDir: new Map(),
         folderId: 'wifi-transfer',
         folderName: 'Wi-Fi Transfer',
-        existingTracks: [],
+        existingTracks,
       });
       if (res.imported.length > 0) {
         onImportTracks(res.imported, 'Wi-Fi Transfer');
         await fetch(`/api/wifi-transfer/file/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
         setStatus(`«${item.originalName}» agregado a tu biblioteca real.`);
+        await refresh();
+      } else if (res.skippedExisting > 0) {
+        await fetch(`/api/wifi-transfer/file/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+        setStatus(`«${item.originalName}» ya estaba en tu biblioteca.`);
         await refresh();
       } else {
         setStatus('El archivo no se reconoció como audio válido.');

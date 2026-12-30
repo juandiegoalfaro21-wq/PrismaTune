@@ -45,7 +45,22 @@ export const AudioCutterModule: React.FC<AudioCutterModuleProps> = ({
   const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
+    const onStopExternal = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === 'cutter') return;
+      if (previewAudioRef.current) {
+        previewAudioRef.current.pause();
+        previewAudioRef.current = null;
+      }
+      if (previewUrlRef.current) {
+        URL.revokeObjectURL(previewUrlRef.current);
+        previewUrlRef.current = null;
+      }
+      setIsPreviewing(false);
+    };
+    window.addEventListener('prismatune:stop-external-audio', onStopExternal);
     return () => {
+      window.removeEventListener('prismatune:stop-external-audio', onStopExternal);
       previewAudioRef.current?.pause();
       if (previewUrlRef.current) URL.revokeObjectURL(previewUrlRef.current);
     };
@@ -111,6 +126,10 @@ export const AudioCutterModule: React.FC<AudioCutterModuleProps> = ({
     }
     const buf = audioBufferRef.current;
     if (!buf) return;
+    window.dispatchEvent(
+      new CustomEvent('prismatune:stop-external-audio', { detail: { source: 'cutter' } })
+    );
+    window.dispatchEvent(new Event('prismatune:stop-radio'));
     const wavBlob = encodeTrimmedWav(buf, startSec, endSec, fadeEdges);
     const url = URL.createObjectURL(wavBlob);
     previewUrlRef.current = url;
@@ -183,7 +202,7 @@ export const AudioCutterModule: React.FC<AudioCutterModuleProps> = ({
             </button>
           )}
           <select
-            defaultValue=""
+            value=""
             onChange={(e) => {
               const t = tracks.find((x) => x.id === e.target.value);
               if (t) void handleLoadTrack(t);

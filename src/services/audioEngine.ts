@@ -89,6 +89,8 @@ class PrismaTuneAudioEngine {
   private activeReverbRoom: ReverbRoomType = 'studio';
   private peakHoldDb = -90;
   private peakHoldTime = 0;
+  private lastDistortionAmount = -1;
+  private meterBuffer: Float32Array<ArrayBuffer> | null = null;
 
   private dryGain: GainNode | null = null;
   private spatialHighPass: BiquadFilterNode | null = null;
@@ -278,11 +280,20 @@ class PrismaTuneAudioEngine {
     // Preamp with smart headroom protection
     if (this.preampGain) {
       const activeBandArr = isGraphic31 && bands31?.length ? bands31 : this.eqConfig.bands;
-      const maxPositiveBand = eqEnabled ? Math.max(0, ...activeBandArr) : 0;
+      const maxPositiveParam = eqEnabled
+        ? Math.max(
+            0,
+            ...(this.eqConfig.parametricBands || [])
+              .filter((b) => b.enabled && b.type !== 'lowcut' && b.type !== 'highcut')
+              .map((b) => b.gain)
+          )
+        : 0;
+      const maxPositiveBand = eqEnabled ? Math.max(0, ...activeBandArr, maxPositiveParam) : 0;
       const boost = toneEnabled ? Math.max(0, Math.min(12, this.eqConfig.bassBoostDb ?? 0)) : 0;
+      const loudnessDb = toneEnabled ? Math.max(0, Math.min(1, dsp.loudness)) * 6.5 : 0;
       const autoHeadroomDb =
-        maxPositiveBand > 0 || boost > 0
-          ? -Math.min(7.5, maxPositiveBand * 0.3 + boost * 0.25)
+        maxPositiveBand > 0 || boost > 0 || loudnessDb > 0
+          ? -Math.min(10, maxPositiveBand * 0.35 + boost * 0.25 + loudnessDb * 0.35)
           : 0;
       const safePreampDb = Math.max(-12, Math.min(6, this.eqConfig.preampDb)) + autoHeadroomDb;
       const linearPreamp = Math.pow(10, safePreampDb / 20);
@@ -394,7 +405,13 @@ class PrismaTuneAudioEngine {
     // Distortion WaveShaper
     if (this.distortionNode && this.distortionWetGain) {
       if (dsp.distortionAmount > 0.01) {
-        this.distortionNode.curve = this.createDistortionCurve(dsp.distortionAmount);
+        if (Math.abs(dsp.distortionAmount - this.lastDistortionAmount) > 0.005) {
+          this.distortionNode.curve = this.createDistortionCurve(dsp.distortionAmount);
+          this.lastDistortionAmount = dsp.distortionAmount;
+        }
+        this.distortionNode.oversample = '2x';
+      } else {
+        this.distortionNode.oversample = 'none';
       }
       this.distortionWetGain.gain.setTargetAtTime(dsp.distortionAmount * 0.24, now, 0.04);
     }
@@ -687,6 +704,18 @@ class PrismaTuneAudioEngine {
         this.spatialWetGain.gain.cancelScheduledValues(now);
         this.spatialWetGain.gain.setValueAtTime(0, now);
       }
+      if (this.echoFeedbackGain) {
+        this.echoFeedbackGain.gain.cancelScheduledValues(now);
+        this.echoFeedbackGain.gain.setValueAtTime(0, now);
+      }
+      if (this.echoWetGain) {
+        this.echoWetGain.gain.cancelScheduledValues(now);
+        this.echoWetGain.gain.setValueAtTime(0, now);
+      }
+      if (this.reverbWetGain) {
+        this.reverbWetGain.gain.cancelScheduledValues(now);
+        this.reverbWetGain.gain.setValueAtTime(0, now);
+      }
     }
 
     if (this.mediaSource) {
@@ -770,6 +799,7 @@ class PrismaTuneAudioEngine {
       } else {
         this.applyInternalGain();
       }
+      this.applyEQNodes();
       this.hasStartedPlayback = true;
       this.isPlaying = true;
       this.isLoading = false;
@@ -998,7 +1028,10 @@ class PrismaTuneAudioEngine {
       return { rmsDb: -60, peakDb: -60, vuPercent: 0, clipping: false, lufsApprox: -60 };
     }
     const len = this.analyser.fftSize;
-    const buf = new Float32Array(new ArrayBuffer(len * 4));
+    if (!this.meterBuffer || this.meterBuffer.length !== len) {
+      this.meterBuffer = new Float32Array(new ArrayBuffer(len * 4));
+    }
+    const buf = this.meterBuffer;
     this.analyser.getFloatTimeDomainData(buf);
     let sumSq = 0;
     let peak = 0;

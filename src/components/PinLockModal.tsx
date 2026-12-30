@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Delete, Lock, X } from 'lucide-react';
 import { sha256Hex } from '../services/haptics';
 
@@ -24,6 +24,14 @@ export const PinLockModal: React.FC<PinLockModalProps> = ({
   const [digits, setDigits] = useState('');
   const [firstPin, setFirstPin] = useState('');
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    if (!open) {
+      setDigits('');
+      setFirstPin('');
+      setError('');
+    }
+  }, [open]);
 
   if (!open) return null;
 

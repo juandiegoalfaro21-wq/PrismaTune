@@ -1088,24 +1088,29 @@ app.use((err: unknown, _req: Request, res: Response, next: express.NextFunction)
 });
 
 // ==================== APK DOWNLOAD PAGE & FILES ====================
-let cachedApkMeta: { sizeMb: string; sha256: string; mtimeMs: number } | null = null;
+let cachedApkMeta: { sizeMb: string; sha256: string; mtimeMs: number; filename: string } | null = null;
 function getApkMeta() {
-  const apkPath = path.resolve('downloads/PrismaTune-v4.0.0.apk');
-  try {
-    const stat = fs.statSync(apkPath);
-    if (!cachedApkMeta || cachedApkMeta.mtimeMs !== stat.mtimeMs) {
-      const buf = fs.readFileSync(apkPath);
-      const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
-      cachedApkMeta = {
-        sizeMb: (stat.size / (1024 * 1024)).toFixed(2),
-        sha256,
-        mtimeMs: stat.mtimeMs,
-      };
+  const candidates = ['PrismaTune-v3.5.0.apk', 'PrismaTune-v4.0.0.apk'];
+  for (const filename of candidates) {
+    const apkPath = path.resolve('downloads', filename);
+    try {
+      const stat = fs.statSync(apkPath);
+      if (!cachedApkMeta || cachedApkMeta.mtimeMs !== stat.mtimeMs || cachedApkMeta.filename !== filename) {
+        const buf = fs.readFileSync(apkPath);
+        const sha256 = crypto.createHash('sha256').update(buf).digest('hex');
+        cachedApkMeta = {
+          sizeMb: (stat.size / (1024 * 1024)).toFixed(2),
+          sha256,
+          mtimeMs: stat.mtimeMs,
+          filename,
+        };
+      }
+      return cachedApkMeta;
+    } catch {
+      continue;
     }
-    return cachedApkMeta;
-  } catch {
-    return null;
   }
+  return null;
 }
 
 app.get(['/apk', '/descargar'], (_req, res) => {
@@ -1113,6 +1118,7 @@ app.get(['/apk', '/descargar'], (_req, res) => {
   const sizeLabel = meta ? `${meta.sizeMb} MB` : 'No disponible';
   const shaShort = meta ? `${meta.sha256.slice(0, 16)}…${meta.sha256.slice(-8)}` : '—';
   const available = Boolean(meta);
+  const dlName = meta?.filename || 'PrismaTune-v3.5.0.apk';
   res.setHeader('Content-Type', 'text/html; charset=utf-8');
   res.setHeader('Cache-Control', 'no-store');
   res.send(`<!doctype html>
@@ -1120,10 +1126,10 @@ app.get(['/apk', '/descargar'], (_req, res) => {
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
-  <title>Descargar PrismaTune v4.0.0 APK (Android)</title>
-  <meta name="description" content="Descarga e instala PrismaTune v4.0.0 APK para Android: reproductor Liquid Glass Cover Flow 3D, Ecualizador de 4 vistas hasta 31 bandas, visualizadores, Estudio Musical, IA, Podcasts y Radio FM." />
-  <meta property="og:title" content="PrismaTune v4.0.0 — Descargar APK para Android" />
-  <meta property="og:description" content="APK real firmado v2/v3 listo para instalar en Android 7.0 a 15." />
+  <title>Descargar PrismaTune v3.5.0 APK (Android)</title>
+  <meta name="description" content="Descarga e instala PrismaTune v3.5.0 APK para Android: Prisma Labs (15 experiencias), Cover Flow 3D, Ecualizador de 4 vistas, visualizadores, Estudio Musical, IA, Podcasts y Radio FM." />
+  <meta property="og:title" content="PrismaTune v3.5.0 — Descargar APK para Android" />
+  <meta property="og:description" content="APK real firmado v2/v3 con Prisma Labs y compatibilidad universal 2020–2026." />
   <link rel="icon" type="image/svg+xml" href="/icon.svg" />
   <style>
     :root { color-scheme: dark; }
@@ -1132,9 +1138,9 @@ app.get(['/apk', '/descargar'], (_req, res) => {
       min-height: 100dvh;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
       background:
-        radial-gradient(circle at 20% 15%, rgba(244, 63, 94, 0.35), transparent 46%),
-        radial-gradient(circle at 82% 25%, rgba(56, 189, 248, 0.25), transparent 48%),
-        radial-gradient(circle at 50% 90%, rgba(168, 85, 247, 0.22), transparent 52%),
+        radial-gradient(circle at 20% 15%, rgba(217, 70, 239, 0.34), transparent 46%),
+        radial-gradient(circle at 82% 25%, rgba(56, 189, 248, 0.26), transparent 48%),
+        radial-gradient(circle at 50% 90%, rgba(244, 63, 94, 0.24), transparent 52%),
         #08060a;
       color: #f8fafc;
       display: flex;
@@ -1144,7 +1150,7 @@ app.get(['/apk', '/descargar'], (_req, res) => {
     }
     .card {
       width: 100%;
-      max-width: 560px;
+      max-width: 580px;
       background: rgba(255, 255, 255, 0.06);
       border: 1px solid rgba(255, 255, 255, 0.14);
       border-radius: 28px;
@@ -1157,7 +1163,7 @@ app.get(['/apk', '/descargar'], (_req, res) => {
     .icon {
       width: 68px; height: 68px; border-radius: 18px; object-fit: cover;
       border: 1px solid rgba(255,255,255,0.22);
-      box-shadow: 0 10px 28px rgba(244, 63, 94, 0.32);
+      box-shadow: 0 10px 28px rgba(217, 70, 239, 0.35);
     }
     h1 { font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; }
     .sub { color: #cbd5e1; font-size: 0.92rem; margin-top: 2px; }
@@ -1178,9 +1184,9 @@ app.get(['/apk', '/descargar'], (_req, res) => {
     }
     .btn:active { transform: scale(0.98); }
     .btn-primary {
-      background: linear-gradient(135deg, #f43f5e, #ec4899 55%, #8b5cf6);
+      background: linear-gradient(135deg, #d946ef, #f43f5e 52%, #0ea5e9);
       color: #fff;
-      box-shadow: 0 12px 32px rgba(244, 63, 94, 0.38);
+      box-shadow: 0 12px 32px rgba(217, 70, 239, 0.38);
       margin-bottom: 10px;
     }
     .btn-secondary {
@@ -1211,8 +1217,8 @@ app.get(['/apk', '/descargar'], (_req, res) => {
     <div class="brand">
       <img class="icon" src="/pwa-192x192.png" alt="PrismaTune" onerror="this.src='/icon.svg'" />
       <div>
-        <h1>PrismaTune v4.0.0</h1>
-        <p class="sub">Centro Multimedia &amp; Reproductor Liquid Glass</p>
+        <h1>PrismaTune v3.5.0</h1>
+        <p class="sub">Prisma Labs · Centro Multimedia &amp; Reproductor Liquid Glass</p>
       </div>
     </div>
 
@@ -1224,39 +1230,38 @@ app.get(['/apk', '/descargar'], (_req, res) => {
 
     ${
       available
-        ? `<a class="btn btn-primary" href="/download/PrismaTune-v4.0.0.apk" download="PrismaTune-v4.0.0.apk">Descargar APK instalable (v4.0.0)</a>`
+        ? `<a class="btn btn-primary" href="/download/${dlName}" download="${dlName}">Descargar APK instalable (v3.5.0)</a>`
         : `<div class="btn btn-secondary">APK en preparación</div>`
     }
     <a class="btn btn-secondary" href="/">Abrir PrismaTune en el navegador</a>
 
     <div class="section">
-      <h2>Cómo instalar en Android (3 pasos)</h2>
-      <ol>
-        <li>Toca <b>Descargar APK instalable</b> y espera a que termine.</li>
-        <li>Abre el archivo <b>PrismaTune-v4.0.0.apk</b>; si Android pregunta, permite <i>instalar apps de origen desconocido</i>.</li>
-        <li>Toca <b>Instalar</b> y acepta los permisos de audio, cámara o micrófono cuando la app los solicite.</li>
-      </ol>
-    </div>
-
-    <div class="section">
-      <h2>Qué incluye esta versión v4.0.0</h2>
+      <h2>Novedades v3.5.0 — Prisma Labs (15 experiencias)</h2>
       <ul>
-        <li>Cover Flow 3D con fondo aurora dinámico, 4 temas y accesibilidad.</li>
-        <li>Ecualizador profesional de 4 vistas (hasta 31 bandas ISO, paramétrico, curva móvil y rack analógico) + DSP real.</li>
-        <li>7 visualizadores 60 fps con <b>Modo Cine</b> horizontal.</li>
-        <li>Estudio Musical (10 instrumentos, caja de ritmos, metrónomo y afinador).</li>
-        <li>Descubrimiento IA, Podcasts RSS, Radio FM real CR, Spotify/SoundCloud y estadísticas con exportación M3U8.</li>
-        <li>Modo Navideño automático (1 al 25 de diciembre), bloqueo PIN SHA-256, utilidades y música local real vía MediaStore.</li>
+        <li><b>Cirugía musical DSP</b>, <b>Análisis forense FFT</b>, <b>Restauración</b> y <b>Simulador acústico</b> en vivo.</li>
+        <li><b>Concierto virtual 360°</b>, <b>Banda virtual</b>, <b>Instrumentos AR con cámara</b>, <b>Álbumes 3D con giroscopio</b> y <b>Generador de videoclips (.webm)</b>.</li>
+        <li><b>Compositor inteligente</b> y <b>Transformador de arreglos (7 estilos)</b> con exportación <b>WAV y MIDI</b>.</li>
+        <li><b>Inteligencia emocional</b>, <b>Máquina del tiempo (60s–Hoy)</b>, <b>Atlas musical mundial</b> y <b>Universo musical</b>.</li>
+        <li>Mantiene intactos Cover Flow 3D, Ecualizador Pro de 4 vistas, 7 visualizadores/Modo Cine, Estudio Musical, Podcasts RSS, Radio FM CR, Spotify/SoundCloud, Bluetooth y Modo Navideño (1–25 dic).</li>
       </ul>
     </div>
 
     <div class="section">
       <h2>Compatibilidad Universal (2020–2026)</h2>
       <ul>
-        <li><b>Samsung Galaxy (APK + Web/PWA):</b> S20 a S26 (incl. FE/+/Ultra/Edge), Note20, Z Fold2 a Z Fold7, Z Flip a Z Flip7 FE, A01 a A73/A56 (incl. Core con Modo Ligero), M01 a M62, F02s a F62 y C55.</li>
-        <li><b>HONOR (APK + Web/PWA):</b> View30/Pro, 30 a 400 (Pro/Lite/Ultra/SE), X5 a X9c/X10–X40, Play4, 9A/9C/9S, V40, Magic3 a Magic8 y plegables Magic V a V5.</li>
-        <li><b>iPhone (Safari PWA — iOS no instala .apk):</b> SE (2.ª y 3.ª gen), 12 mini a 17 Pro Max, 16e y iPhone Air. Ábrela en Safari → <i>Compartir</i> → <i>Agregar a pantalla de inicio</i>.</li>
+        <li><b>Samsung Galaxy (APK + Web/PWA):</b> S20 a S26 (incl. FE/+/Ultra/Edge), Note20, Z Fold2–Z Fold7, Z Flip–Z Flip7 FE, A01–A73/A56 (incl. Core), M01–M62, F02s–F62 y C55.</li>
+        <li><b>HONOR (APK + Web/PWA):</b> View30/Pro, 30–400, X5–X9c/X10–X40, Play4, 9A/9C/9S, V40, Magic3–Magic8 y Magic V–V5.</li>
+        <li><b>iPhone (Safari PWA — iOS no instala .apk):</b> SE (2.ª y 3.ª gen), 12 mini–17 Pro Max, 16e y iPhone Air. Abre en Safari → <i>Compartir</i> → <i>Agregar a pantalla de inicio</i>.</li>
       </ul>
+    </div>
+
+    <div class="section">
+      <h2>Cómo instalar en Android (3 pasos)</h2>
+      <ol>
+        <li>Toca <b>Descargar APK instalable (v3.5.0)</b> y espera a que termine.</li>
+        <li>Abre <b>${dlName}</b>; si Android pregunta, permite <i>instalar apps de origen desconocido</i>.</li>
+        <li>Toca <b>Instalar</b> y concede los permisos de audio, cámara o micrófono cuando se soliciten.</li>
+      </ol>
     </div>
 
     <p class="hash">Paquete: com.prismatune.launcher · SHA-256: ${shaShort}</p>
@@ -1268,13 +1273,15 @@ app.get(['/apk', '/descargar'], (_req, res) => {
 </html>`);
 });
 
-app.get(['/download/PrismaTune-v4.0.0.apk', '/download/PrismaTune.apk'], (_req, res) => {
-  const apkPath = path.resolve('downloads/PrismaTune-v4.0.0.apk');
+app.get(['/download/PrismaTune-v3.5.0.apk', '/download/PrismaTune.apk', '/download/PrismaTune-v4.0.0.apk'], (_req, res) => {
+  const meta = getApkMeta();
+  const targetName = meta?.filename || 'PrismaTune-v3.5.0.apk';
+  const apkPath = path.resolve('downloads', targetName);
   res.setHeader('Content-Type', 'application/vnd.android.package-archive');
   res.setHeader('Cache-Control', 'no-store');
-  res.download(apkPath, 'PrismaTune-v4.0.0.apk', (err) => {
+  res.download(apkPath, targetName, (err) => {
     if (err && !res.headersSent) {
-      res.status(404).json({ error: 'El archivo PrismaTune-v4.0.0.apk aún no está disponible.' });
+      res.status(404).json({ error: `El archivo ${targetName} aún no está disponible.` });
     }
   });
 });

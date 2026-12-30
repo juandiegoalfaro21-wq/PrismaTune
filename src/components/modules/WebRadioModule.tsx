@@ -121,8 +121,8 @@ const BACKUP_STATIONS: RadioStation[] = [
   },
   {
     id: 'backup-los40-chile',
-    name: 'LOS40 Chile',
-    frequency: '101.7 FM',
+    name: 'Fiesta Mexicana',
+    frequency: '102.3 FM',
     country: 'Respaldo · Español',
     streamUrl: 'https://stream.zeno.fm/wghs2vb6dkhvv',
     isBackup: true,
@@ -246,7 +246,16 @@ export const WebRadioModule: React.FC<WebRadioModuleProps> = ({
         if (!videoEl) return;
         videoEl.volume = effectiveVolume;
 
-        const { default: HlsLib } = await import('hls.js');
+        let HlsLib: typeof Hls;
+        try {
+          ({ default: HlsLib } = await import('hls.js'));
+        } catch {
+          if (attemptId !== activeAttemptRef.current) return;
+          setIsBuffering(false);
+          setIsPlaying(false);
+          setError(`No se pudo cargar el reproductor HLS para ${station.name}. Prueba otra emisora.`);
+          return;
+        }
         if (attemptId !== activeAttemptRef.current) return;
 
         if (HlsLib.isSupported()) {
@@ -324,6 +333,13 @@ export const WebRadioModule: React.FC<WebRadioModuleProps> = ({
       if (!audio) return;
 
       let retriedViaProxy = false;
+      const retryViaProxyOnce = () => {
+        if (forceProxy || retriedViaProxy || attemptId !== activeAttemptRef.current) return false;
+        retriedViaProxy = true;
+        startStationStream(station, true, attemptId);
+        return true;
+      };
+
       const handlePlaying = () => {
         if (attemptId !== activeAttemptRef.current) return;
         setIsBuffering(false);
@@ -333,11 +349,7 @@ export const WebRadioModule: React.FC<WebRadioModuleProps> = ({
 
       const handleError = () => {
         if (attemptId !== activeAttemptRef.current) return;
-        if (!forceProxy && !retriedViaProxy) {
-          retriedViaProxy = true;
-          startStationStream(station, true, attemptId);
-          return;
-        }
+        if (retryViaProxyOnce()) return;
         setIsBuffering(false);
         setIsPlaying(false);
         setError(
@@ -356,18 +368,15 @@ export const WebRadioModule: React.FC<WebRadioModuleProps> = ({
         if (attemptId !== activeAttemptRef.current) return;
         setIsBuffering(false);
         setIsPlaying(true);
-      } catch {
+      } catch (err) {
         if (attemptId !== activeAttemptRef.current) return;
-        if (!forceProxy && !retriedViaProxy) {
-          retriedViaProxy = true;
-          startStationStream(station, true, attemptId);
-        } else {
-          setIsBuffering(false);
-          setIsPlaying(false);
-          setError(
-            `No se pudo reproducir ${station.name}. Intenta con otra emisora o usa una de respaldo.`
-          );
-        }
+        if (err instanceof DOMException && err.name === 'AbortError') return;
+        if (retryViaProxyOnce()) return;
+        setIsBuffering(false);
+        setIsPlaying(false);
+        setError(
+          `No se pudo reproducir ${station.name}. Intenta con otra emisora o usa una de respaldo.`
+        );
       }
     },
     [effectiveVolume, stopAllMedia]

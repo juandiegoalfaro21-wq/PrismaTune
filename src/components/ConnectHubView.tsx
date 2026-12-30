@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Bluetooth, Disc3, Globe, Radio } from 'lucide-react';
 import { BluetoothDevice, ProgressMotionStyle, ProgressTipStyle } from '../types/prismatune';
 import { BluetoothModule } from './modules/BluetoothModule';
@@ -45,6 +45,10 @@ export const ConnectHubView: React.FC<ConnectHubViewProps> = ({
   onToggleAutoConnectBt,
 }) => {
   const [subTab, setSubTab] = useState<ConnectSubTab>(initialSubTab);
+
+  useEffect(() => {
+    setSubTab(initialSubTab);
+  }, [initialSubTab]);
 
   const pills: { id: ConnectSubTab; label: string; icon: React.ReactNode }[] = [
     { id: 'radio', label: 'Radio FM', icon: <Radio className="h-3.5 w-3.5" /> },

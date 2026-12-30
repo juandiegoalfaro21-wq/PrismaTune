@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { Pause, Play, SkipBack, SkipForward } from 'lucide-react';
 
 interface CrimsonClickWheelProps {
@@ -41,6 +41,12 @@ export const CrimsonClickWheel: React.FC<CrimsonClickWheelProps> = ({
     if (volTimerRef.current) clearTimeout(volTimerRef.current);
     volTimerRef.current = window.setTimeout(() => setShowVolHud(false), 1150);
   };
+
+  useEffect(() => {
+    return () => {
+      if (volTimerRef.current) clearTimeout(volTimerRef.current);
+    };
+  }, []);
 
   const getPointerAngle = (clientX: number, clientY: number): number | null => {
     const el = wheelRef.current;

@@ -46,14 +46,24 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
 }) => {
   const [spectrum, setSpectrum] = useState<number[]>([28, 42, 36, 48, 32]);
   const rafRef = useRef<number>(0);
+  const activePointerRef = useRef<{ idx: number; id: number } | null>(null);
 
   useEffect(() => {
     const freqBuffer = new Uint8Array(new ArrayBuffer(32));
     let phase = 0;
+    let frame = 0;
+    let settledPaused = false;
 
     const tick = () => {
+      rafRef.current = requestAnimationFrame(tick);
+      if (document.hidden) return;
+      frame++;
+      if (!isPlaying && settledPaused && frame % 12 !== 0) return;
+      if (frame % 3 !== 0) return;
+
       const hasLive = audioEngine.getFrequencyData(freqBuffer);
       if (hasLive) {
+        settledPaused = false;
         const bins = [
           Math.round((freqBuffer[1] / 255) * 100),
           Math.round((freqBuffer[3] / 255) * 100),
@@ -63,7 +73,8 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
         ];
         setSpectrum(bins.map((v, i) => Math.max(12, Math.min(100, v + (eq.bands[i] + 12) * 1.1))));
       } else {
-        phase += isPlaying ? 0.09 : 0.025;
+        phase += isPlaying ? 0.24 : 0.06;
+        settledPaused = !isPlaying;
         setSpectrum(
           eq.bands.map((db, idx) => {
             const base = ((db + 12) / 24) * 65 + 16;
@@ -72,7 +83,6 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
           })
         );
       }
-      rafRef.current = requestAnimationFrame(tick);
     };
 
     rafRef.current = requestAnimationFrame(tick);
@@ -151,7 +161,7 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
               <span className="font-semibold text-rose-300">
                 {eq.preset === 'custom'
                   ? 'Personalizado'
-                  : EQ_PRESET_BANDS[eq.preset].label}
+                  : EQ_PRESET_BANDS[eq.preset]?.label || 'Normal'}
               </span>{' '}
               · Preamp {eq.preampDb >= 0 ? `+${eq.preampDb}` : eq.preampDb} dB
             </p>
@@ -253,10 +263,20 @@ export const Equalizer3D: React.FC<Equalizer3DProps> = ({
                   <div
                     onPointerDown={(e) => {
                       e.currentTarget.setPointerCapture(e.pointerId);
+                      activePointerRef.current = { idx, id: e.pointerId };
                       handleVerticalDrag(idx, e);
                     }}
                     onPointerMove={(e) => {
-                      if (e.buttons > 0) handleVerticalDrag(idx, e);
+                      const active = activePointerRef.current;
+                      if (active && active.idx === idx && active.id === e.pointerId) {
+                        handleVerticalDrag(idx, e);
+                      }
+                    }}
+                    onPointerUp={() => {
+                      activePointerRef.current = null;
+                    }}
+                    onPointerCancel={() => {
+                      activePointerRef.current = null;
                     }}
                     role="slider"
                     tabIndex={0}

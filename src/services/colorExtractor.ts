@@ -349,6 +349,16 @@ export const APP_COLOR_PALETTES: Record<string, CoverPalette> = {
     secondaryRgb: '99, 102, 241',
     accentRgb: '186, 230, 253',
   },
+  prismalabs: {
+    primary: 'rgb(217, 70, 239)',
+    secondary: 'rgb(56, 189, 248)',
+    accent: 'rgb(245, 208, 254)',
+    glow: 'rgba(217, 70, 239, 0.55)',
+    deep: 'rgb(18, 8, 34)',
+    primaryRgb: '217, 70, 239',
+    secondaryRgb: '56, 189, 248',
+    accentRgb: '245, 208, 254',
+  },
   settings: {
     primary: 'rgb(148, 163, 184)',
     secondary: 'rgb(71, 85, 105)',

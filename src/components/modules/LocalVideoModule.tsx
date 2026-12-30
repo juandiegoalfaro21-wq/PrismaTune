@@ -45,6 +45,7 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
   const [currentTime, setCurrentTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [rate, setRate] = useState(1);
+  const [videoError, setVideoError] = useState<string | null>(null);
 
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -52,7 +53,14 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
   const urlsRef = useRef<string[]>([]);
 
   useEffect(() => {
+    const onStopExternal = (ev: Event) => {
+      const detail = (ev as CustomEvent<{ source?: string }>).detail;
+      if (detail?.source === 'local-video') return;
+      videoRef.current?.pause();
+    };
+    window.addEventListener('prismatune:stop-external-audio', onStopExternal);
     return () => {
+      window.removeEventListener('prismatune:stop-external-audio', onStopExternal);
       urlsRef.current.forEach((u) => URL.revokeObjectURL(u));
     };
   }, []);
@@ -100,6 +108,7 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
         setPlaying(false);
         setCurrentTime(0);
         setDuration(0);
+        setVideoError(null);
       }
       return next;
     });
@@ -109,7 +118,14 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
     const el = videoRef.current;
     if (!el) return;
     if (el.paused) {
-      void el.play().catch(() => {});
+      setVideoError(null);
+      window.dispatchEvent(
+        new CustomEvent('prismatune:stop-external-audio', { detail: { source: 'local-video' } })
+      );
+      window.dispatchEvent(new Event('prismatune:stop-radio'));
+      void el.play().catch(() => {
+        setVideoError('No se pudo reproducir este formato de video en el navegador.');
+      });
     } else {
       el.pause();
     }
@@ -171,13 +187,34 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
               src={activeVideo.url}
               playsInline
               onClick={togglePlay}
-              onPlay={() => setPlaying(true)}
+              onPlay={() => {
+                setVideoError(null);
+                window.dispatchEvent(
+                  new CustomEvent('prismatune:stop-external-audio', { detail: { source: 'local-video' } })
+                );
+                window.dispatchEvent(new Event('prismatune:stop-radio'));
+                setPlaying(true);
+              }}
               onPause={() => setPlaying(false)}
               onEnded={() => setPlaying(false)}
+              onError={() => {
+                setPlaying(false);
+                setVideoError(
+                  'No se pudo reproducir este archivo de video. Verifica que el formato o códec (MP4 H.264 / WebM) sea compatible con tu dispositivo.'
+                );
+              }}
               onTimeUpdate={(e) => setCurrentTime(e.currentTarget.currentTime)}
-              onLoadedMetadata={(e) => setDuration(e.currentTarget.duration || 0)}
+              onLoadedMetadata={(e) => {
+                setVideoError(null);
+                setDuration(e.currentTarget.duration || 0);
+              }}
               className="aspect-video w-full bg-black object-contain"
             />
+            {videoError && (
+              <div className="border-t border-rose-400/35 bg-rose-950/75 px-3.5 py-2 text-xs text-rose-100">
+                {videoError}
+              </div>
+            )}
             <div className="flex flex-col gap-2 bg-gradient-to-t from-black/90 via-black/65 to-transparent p-3">
               <div className="flex items-center gap-2">
                 <span className="font-mono-tabular text-[11px] text-white/75">
@@ -292,6 +329,7 @@ export const LocalVideoModule: React.FC<LocalVideoModuleProps> = ({
                   onClick={() => {
                     setActiveId(v.id);
                     setCurrentTime(0);
+                    setVideoError(null);
                   }}
                   className="min-w-0 flex-1 text-left"
                 >

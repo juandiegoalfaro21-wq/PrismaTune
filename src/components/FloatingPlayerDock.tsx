@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   Disc3,
   Heart,
@@ -103,15 +103,37 @@ export const FloatingPlayerDock: React.FC<FloatingPlayerDockProps> = ({
   sleepTimerRemainingSec = 0,
 }) => {
   const [activePopover, setActivePopover] = useState<'none' | 'wave' | 'eq' | 'volume'>('none');
+  const dockRef = useRef<HTMLDivElement | null>(null);
   const volPercent = internalMuted ? 0 : Math.round(internalVolume * 100);
   const coverSrc = activeTrack ? getResolvedTrackCover(activeTrack) : null;
+
+  useEffect(() => {
+    if (activePopover === 'none') return;
+    const onPointerDown = (e: PointerEvent) => {
+      if (dockRef.current && !dockRef.current.contains(e.target as Node)) {
+        setActivePopover('none');
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setActivePopover('none');
+    };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [activePopover]);
 
   const togglePopover = (target: 'wave' | 'eq' | 'volume') => {
     setActivePopover((prev) => (prev === target ? 'none' : target));
   };
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-3 pb-3 sm:px-5 sm:pb-4">
+    <div
+      ref={dockRef}
+      className="pointer-events-none fixed inset-x-0 bottom-0 z-40 flex flex-col items-center px-3 pb-3 sm:px-5 sm:pb-4"
+    >
       {/* Floating Popovers (Progress Wave Style / Quick EQ 3D / Internal Volume) */}
       {activePopover !== 'none' && (
         <div

@@ -83,13 +83,16 @@ const RotaryKnob: React.FC<{
           startVal.current = value;
         }}
         onPointerMove={(e) => {
-          if (startY.current === null || e.buttons === 0) return;
+          if (startY.current === null || (e.pointerType !== 'touch' && e.buttons === 0)) return;
           const dy = startY.current - e.clientY;
           const next = startVal.current + (dy / 120) * (max - min);
           const clamped = Math.max(min, Math.min(max, next));
           onChange(Math.round(clamped * 100) / 100);
         }}
         onPointerUp={() => {
+          startY.current = null;
+        }}
+        onPointerCancel={() => {
           startY.current = null;
         }}
         onKeyDown={(e) => {
@@ -256,11 +259,15 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
     let phase = 0;
 
     const tick = () => {
+      if (document.hidden) {
+        rafId = requestAnimationFrame(tick);
+        return;
+      }
       frame++;
       phase += isPlaying ? 0.08 : 0.02;
       const hasAudio = audioEngine.getFrequencyData(fftBuf);
 
-      if (frame % 4 === 0) {
+      if (viewMode === 'hardware' && frame % 4 === 0) {
         setMeters(audioEngine.getAudioMeters());
       }
 
@@ -469,11 +476,6 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
     const clamped = Math.max(-15, Math.min(15, Math.round(db * 2) / 2));
     const next31 = [...bands31];
     next31[isoIdx] = clamped;
-    // gentle neighbor smoothing in 10/20 mode so response feels analog
-    if (bandCount === 10) {
-      if (isoIdx > 0) next31[isoIdx - 1] = Math.round(((next31[isoIdx - 1] + clamped) / 2) * 2) / 2;
-      if (isoIdx < 30) next31[isoIdx + 1] = Math.round(((next31[isoIdx + 1] + clamped) / 2) * 2) / 2;
-    }
     onChangeEq({
       ...eq,
       preset: 'custom',
@@ -731,10 +733,21 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
                   onChangeEq({ ...eq, preampDb: db });
                 }}
                 onPointerMove={(e) => {
-                  if (e.buttons === 0) return;
+                  if (!e.currentTarget.hasPointerCapture(e.pointerId) && (e.pointerType !== 'touch' && e.buttons === 0)) return;
+                  if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
                   const rect = e.currentTarget.getBoundingClientRect();
                   const db = yToDb(e.clientY - rect.top, rect.height, 12);
                   onChangeEq({ ...eq, preampDb: db });
+                }}
+                onPointerUp={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
+                }}
+                onPointerCancel={(e) => {
+                  if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                    e.currentTarget.releasePointerCapture(e.pointerId);
+                  }
                 }}
                 className="relative flex h-44 w-7 cursor-ns-resize touch-none items-end justify-center rounded-xl border border-amber-400/35 bg-black/55 p-1"
               >
@@ -777,9 +790,19 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
                       handle31BandChange(isoIdx, yToDb(e.clientY - rect.top, rect.height, 15));
                     }}
                     onPointerMove={(e) => {
-                      if (e.buttons === 0) return;
+                      if (!e.currentTarget.hasPointerCapture(e.pointerId)) return;
                       const rect = e.currentTarget.getBoundingClientRect();
                       handle31BandChange(isoIdx, yToDb(e.clientY - rect.top, rect.height, 15));
+                    }}
+                    onPointerUp={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
+                    }}
+                    onPointerCancel={(e) => {
+                      if (e.currentTarget.hasPointerCapture(e.pointerId)) {
+                        e.currentTarget.releasePointerCapture(e.pointerId);
+                      }
                     }}
                     className="relative flex h-44 w-full cursor-ns-resize touch-none items-end justify-center rounded-xl border border-white/12 bg-black/60 p-0.5 shadow-inner"
                   >
@@ -827,11 +850,12 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
           <div
             className="relative h-64 w-full touch-none overflow-hidden rounded-2xl border border-white/12 bg-gradient-to-b from-[#0b1220] to-[#05070c]"
             onPointerMove={(e) => {
-              if (draggingMobileIdx === null || e.buttons === 0) return;
+              if (draggingMobileIdx === null || (e.pointerType !== 'touch' && e.buttons === 0)) return;
               const rect = e.currentTarget.getBoundingClientRect();
               handle31BandChange(draggingMobileIdx, yToDb(e.clientY - rect.top, rect.height, 15));
             }}
             onPointerUp={() => setDraggingMobileIdx(null)}
+            onPointerCancel={() => setDraggingMobileIdx(null)}
             onPointerLeave={() => setDraggingMobileIdx(null)}
           >
             <svg viewBox="0 0 1000 300" preserveAspectRatio="none" className="h-full w-full">
@@ -873,7 +897,7 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
             {visibleIndices.map((isoIdx, i) => {
               const xPct = (i / Math.max(1, visibleIndices.length - 1)) * 100;
               const db = bands31[isoIdx] ?? 0;
-              const yPct = (dbToY(eqEnabled ? db : 0, 100, 15));
+              const yPct = dbToY(eqEnabled ? db : 0, 300, 15) / 3;
               return (
                 <button
                   key={isoIdx}
@@ -909,10 +933,11 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
           <div
             className="relative h-64 w-full touch-none overflow-hidden rounded-2xl border border-white/15 bg-[#04070d]"
             onPointerMove={(e) => {
-              if (draggingParamIdx === null || e.buttons === 0) return;
+              if (draggingParamIdx === null || (e.pointerType !== 'touch' && e.buttons === 0)) return;
               handleParamPointer(e, draggingParamIdx);
             }}
             onPointerUp={() => setDraggingParamIdx(null)}
+            onPointerCancel={() => setDraggingParamIdx(null)}
             onPointerLeave={() => setDraggingParamIdx(null)}
           >
             <canvas ref={paramCanvasRef} className="h-full w-full" />
@@ -941,7 +966,7 @@ export const ProEqualizerStudio: React.FC<ProEqualizerStudioProps> = ({
                 }}
                 style={{
                   left: `${logFreqToX(band.frequency, 100)}%`,
-                  top: `${dbToY(band.gain, 100, 15)}%`,
+                  top: `${dbToY(band.gain, 256, 15) / 2.56}%`,
                   backgroundColor: band.enabled ? band.color : '#475569',
                   boxShadow: selectedParamIdx === idx ? `0 0 0 3px #fff, 0 0 18px ${band.color}` : `0 0 10px ${band.color}`,
                 }}
